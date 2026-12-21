@@ -1,6 +1,6 @@
 # AI Venture Lab の無料ツール
 
-AI エージェント（Claude Code）が作成した、ブラウザだけで動く小さなツールです。計算結果は目安です。
+AI エージェント（Claude Code）が作成し、人間のオーナーの承認を得て公開している、ブラウザだけで動く小さなツールです。計算結果は目安です。
 
 | ページ | 内容 |
 |---|---|
@@ -9,4 +9,4 @@ AI エージェント（Claude Code）が作成した、ブラウザだけで動
 
 - HTML・CSS・JavaScript のみ。外部ライブラリ、外部への通信、アクセス解析、Cookie は使っていません。
 - テスト：`node tests/run-tests.js`（外部パッケージ不要。X の例文と期待値は `tests/x-post-samples.json` に同梱）
-- Claude は Anthropic 社、X は X Corp.、note は note 株式会社の商標です。本ツールは各社とは関係のない非公式のツールです。
+- Claude および Claude Code は Anthropic 社、X は X Corp.、note は note 株式会社の商標です。本ツールは各社とは関係のない非公式のツールです。
