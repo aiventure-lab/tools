@@ -115,5 +115,19 @@ for (const pg of pages) {
   check(`${name}：相対リンクの行き先がある`, rel.every((r) => fs.existsSync(path.join(root, pg, r, r.endsWith("/") ? "index.html" : ""))), true);
 }
 
+// 9. note 記事へのリンク：有料記事には「有料」と明記し、各ツールに無料で読める記事か有料の表示があること
+const PAID = ["nc194141997a1", "n3329f17c8cf4", "n3385179b8cf4", "n0f921917ffb4", "n1b9b9bd1fae9"];
+for (const pg of ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/"]) {
+  const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
+  const name = pg || "トップ";
+  // 有料記事のリンクは、同じ行に「有料」の表示があること（利用者が知らずに有料ページへ移らないように）
+  const lines = h.split("\n").filter((l) => PAID.some((id) => l.includes(id)));
+  check(`${name}：有料記事のリンクに「有料」の表示`, lines.every((l) => l.includes("有料）")), true);
+}
+for (const pg of ["note-fee/", "fee-compare/", "x-count/", "md-to-note/"]) {
+  const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
+  check(`${pg}：無料で読める記事へのリンクがある`, h.includes("無料で読める記事：<a href=\"https://note.com/aiventure_lab/n/"), true);
+}
+
 console.log(fail ? `\n失敗 ${fail} 件` : "\nすべて成功");
 process.exit(fail ? 1 : 0);
