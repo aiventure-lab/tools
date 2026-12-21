@@ -14,7 +14,7 @@ PAGES = {
     "note-fee": (AMBER, ["note 有料記事の", "手取り計算機"], "事務手数料・利用料・振込手数料を引いた目安"),
     "fee-compare": (AMBER, ["販路別の", "手取り比較"], "note・BOOTH・Zenn の手数料を並べて比べる"),
     "x-count": (SKY, ["X の投稿", "文字数チェッカー"], "日本語は2、URL は23。280 まであと何文字か"),
-    "md-to-note": (VIOLET, ["Markdown を", "note に貼り付け"], "見出し・リンク・箇条書きを変換してコピー"),
+    "md-to-note": (VIOLET, ["Markdown を", "note に貼る前に"], "プレビューと、note にない記法の注意"),
     "note-header": (PINK, ["note 見出し画像", "メーカー"], "1280×670 の画像をブラウザで作って保存"),
 }
 
