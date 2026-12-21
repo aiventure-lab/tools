@@ -96,5 +96,24 @@ check("行数（タイトル2＋サブ1）", items.length, 3);
 check("2行目はアクセント色", items[1].accent, true);
 check("縦方向に収まる", items.every((it) => it.y >= 0 && it.y + it.size <= NH.H), true);
 
+// 7. 検索・共有用の情報（説明文、canonical、OGP、サイトマップ、関連ツールのリンク）
+const BASE = "https://aiventure-lab.github.io/tools/";
+const root = path.join(__dirname, "..");
+const sitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
+const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/"];
+check("サイトマップのページ数", (sitemap.match(/<loc>/g) || []).length, pages.length);
+for (const pg of pages) {
+  const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
+  const name = pg || "トップ";
+  const desc = (h.match(/<meta name="description" content="([^"]*)">/) || [])[1] || "";
+  check(`${name}：説明文が50〜160字`, desc.length >= 50 && desc.length <= 160, true);
+  check(`${name}：canonical がサイトマップにある`, sitemap.includes(`<loc>${BASE}${pg}</loc>`) && h.includes(`<link rel="canonical" href="${BASE}${pg}">`), true);
+  const og = (h.match(/<meta property="og:image" content="([^"]*)">/) || [])[1] || "";
+  check(`${name}：OGP 画像が絶対 URL で、ファイルがある`, og.startsWith(BASE) && fs.existsSync(path.join(root, og.slice(BASE.length))), true);
+  // 相対リンク（関連ツールなど）の行き先にページがあること
+  const rel = [...h.matchAll(/href="(\.\.\/[^"#]*|[a-z-]+\/)"/g)].map((m) => m[1]);
+  check(`${name}：相対リンクの行き先がある`, rel.every((r) => fs.existsSync(path.join(root, pg, r, r.endsWith("/") ? "index.html" : ""))), true);
+}
+
 console.log(fail ? `\n失敗 ${fail} 件` : "\nすべて成功");
 process.exit(fail ? 1 : 0);
