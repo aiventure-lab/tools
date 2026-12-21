@@ -36,8 +36,9 @@
 
   <h2>計算方法と注意</h2>
   <ul class="hint">
-    <li>1件あたり＝価格 − 手数料1（価格×率）− 固定額 − 手数料2（（価格 − 手数料1）×率）。手数料1・2はそれぞれ小数点以下を切り捨てています（note 公式ヘルプの扱い。ほかの販路の端数処理は各サービスで確認してください）。</li>
-    <li>初期値は、当社が公式ページで確認できた値だけを入れています。空欄の販路は、各サービスの公式ページで手数料を確認して入力してください。</li>
+    <li>1件あたり＝価格 − 手数料1（価格×率）− 固定額 − 手数料2（（価格 − 手数料1）×率）。</li>
+    <li>端数の扱い：note は事務手数料・利用料とも切り捨て（公式ヘルプ）。BOOTH のサービス利用料は切り上げ（公式のお知らせ）。Zenn の端数処理は確認できなかったため、切り捨てで計算しています。自由入力の販路も切り捨てです。</li>
+    <li>初期値は、当社が公式ページで確認できた値だけを入れています。BOOTH と Zenn の振込（出金）手数料は確認できなかったため空欄です。各サービスで確認して入力してください。空欄のままでも、1件あたりと合計は表示されます。</li>
     <li>振込手数料は、販売1件ごとではなく振込1回ごとにかかるものとして、合計から1回分だけ引いています。最低振込額や受け取り方法の条件は各サービスで確認してください。</li>
     <li>税金の計算はしません。</li>
   </ul>
@@ -87,10 +88,11 @@
     const tbody = document.getElementById("result"); tbody.textContent = "";
     for (const p of FeeCompare.PRESETS) {
       const row = Object.fromEntries(FIELDS.map(([k]) => { const v = document.getElementById(p.id + "-" + k).value; return [k, v === "" ? null : Number(v)]; }));
+      row.round1 = p.round1 || "floor";
       const r = FeeCompare.calcRow(price, qty, row);
       const tr = document.createElement("tr");
       const name = p.id === "custom" ? document.getElementById("name-custom").value : p.label;
-      const cells = r ? [yen(r.perUnit), yen(r.total), yen(r.afterTransfer)] : ["未入力", "—", "—"];
+      const cells = r ? [yen(r.perUnit), yen(r.total), r.afterTransfer === null ? "振込手数料が未入力" : yen(r.afterTransfer)] : ["未入力", "—", "—"];
       [name, ...cells].forEach((t, i) => { const td = document.createElement("td"); td.textContent = t; if (i) td.className = "num"; tr.appendChild(td); });
       tbody.appendChild(tr);
     }

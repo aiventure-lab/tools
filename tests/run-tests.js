@@ -53,6 +53,10 @@ check("## は大見出し", md("## 題"), "<h2>題</h2>");
 check("### は小見出し", md("### 題"), "<h3>題</h3>");
 check("太字とリンク", md("**強調**と[例](https://example.com)"), '<p><strong>強調</strong>と<a href="https://example.com">例</a></p>');
 check("javascript: のリンクは無効", md("[x](javascript:alert(1))"), "<p>[x](javascript:alert(1))</p>");
+check("data: のリンクも無効", md("[x](data:text/html,a)"), "<p>[x](data:text/html,a)</p>");
+check("URL 内の引用符で属性を抜けられない", md('[x](https://a.jp/"onmouseover="alert(1))'), '<p><a href="https://a.jp/&quot;onmouseover=&quot;alert(1">x</a>)</p>');
+check("見出し内の HTML もエスケープ", md("## <img src=x onerror=alert(1)>"), "<h2>&lt;img src=x onerror=alert(1)&gt;</h2>");
+check("コードブロック内の HTML もエスケープ", md("```\n<b>\n```"), "<pre><code>&lt;b&gt;</code></pre>");
 check("HTML はエスケープ", md("<script>a</script>"), "<p>&lt;script&gt;a&lt;/script&gt;</p>");
 check("箇条書き", md("- a\n- b"), "<ul><li>a</li><li>b</li></ul>");
 check("番号付き", md("1. a\n2. b"), "<ol><li>a</li><li>b</li></ol>");
@@ -70,8 +74,15 @@ const n1 = calcRow(1000, 1, noteRow);
 check("note 公式の例（1件あたり）", n1.perUnit, 855);
 check("note 公式の例（振込後）", n1.afterTransfer, 585);
 check("固定額つき（価格500・5%・30円・0%）", calcRow(500, 2, { rate1: 5, fixed: 30, rate2: 0, transfer: 0 }).total, 890);
-check("未入力は null", calcRow(500, 1, { rate1: null, fixed: 0, rate2: 0, transfer: 0 }), null);
-check("未確認の販路は初期値が空", PRESETS.filter((p) => p.checked === null).every((p) => p.rate1 === null), true);
+check("手数料が未入力なら null", calcRow(500, 1, { rate1: null, fixed: 0, rate2: 0, transfer: 0 }), null);
+check("振込手数料だけ未入力なら振込後のみ null", calcRow(500, 1, { rate1: 5, fixed: 0, rate2: 0, transfer: null }).afterTransfer, null);
+const booth = PRESETS.find((p) => p.id === "booth"), zenn = PRESETS.find((p) => p.id === "zenn");
+check("BOOTH 1,000円（56＋45円）", calcRow(1000, 1, booth).perUnit, 899);
+check("BOOTH 333円（18.648→切り上げ19＋45円）", calcRow(333, 1, booth).perUnit, 269);
+check("BOOTH 500円×2件", calcRow(500, 2, booth).total, 854);
+check("Zenn 1,000円（36、964×10%→96）", calcRow(1000, 1, zenn).perUnit, 868);
+check("BOOTH・Zenn の振込手数料は未確認のため空欄", [booth.transfer, zenn.transfer].every((v) => v === null), true);
+check("自由入力の初期値は空", PRESETS.find((p) => p.id === "custom").rate1, null);
 
 // 6. 見出し画像メーカーの配置計算（文字幅は「1文字＝サイズ×1」の仮の測り方で確かめる）
 const NH = require("../note-header/layout.js");
