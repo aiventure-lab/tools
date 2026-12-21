@@ -45,5 +45,44 @@ for (const s of samples) check(s.id, countWeight(s.text).weight, s.weight);
 check("例文の本数", samples.length, 13);
 check("280超えの判定", countWeight(samples[12].text).over, true);
 
+// 4. Markdown 貼り付け変換
+const { mdToNote } = require("../md-to-note/convert.js");
+const md = (x) => mdToNote(x).html;
+check("# は大見出し", md("# 題"), "<h2>題</h2>");
+check("## は大見出し", md("## 題"), "<h2>題</h2>");
+check("### は小見出し", md("### 題"), "<h3>題</h3>");
+check("太字とリンク", md("**強調**と[例](https://example.com)"), '<p><strong>強調</strong>と<a href="https://example.com">例</a></p>');
+check("javascript: のリンクは無効", md("[x](javascript:alert(1))"), "<p>[x](javascript:alert(1))</p>");
+check("HTML はエスケープ", md("<script>a</script>"), "<p>&lt;script&gt;a&lt;/script&gt;</p>");
+check("箇条書き", md("- a\n- b"), "<ul><li>a</li><li>b</li></ul>");
+check("番号付き", md("1. a\n2. b"), "<ol><li>a</li><li>b</li></ol>");
+check("引用", md("> a\n> b"), "<blockquote><p>a<br>b</p></blockquote>");
+check("コードブロック", md("```js\nif (a < b) {}\n```"), "<pre><code>if (a &lt; b) {}</code></pre>");
+check("区切り線", md("---"), "<hr>");
+check("1行1段落", md("一\n二"), "<p>一</p>\n<p>二</p>");
+check("表は注意を出す", mdToNote("| a | b |\n|---|---|\n| 1 | 2 |").warnings.length, 1);
+check("インラインコードは記号を外す", md("`npm test` を実行"), "<p>npm test を実行</p>");
+
+// 5. 販路別の手取り比較
+const { calcRow, PRESETS } = require("../fee-compare/compare.js");
+const noteRow = PRESETS.find((p) => p.id === "note");
+const n1 = calcRow(1000, 1, noteRow);
+check("note 公式の例（1件あたり）", n1.perUnit, 855);
+check("note 公式の例（振込後）", n1.afterTransfer, 585);
+check("固定額つき（価格500・5%・30円・0%）", calcRow(500, 2, { rate1: 5, fixed: 30, rate2: 0, transfer: 0 }).total, 890);
+check("未入力は null", calcRow(500, 1, { rate1: null, fixed: 0, rate2: 0, transfer: 0 }), null);
+check("未確認の販路は初期値が空", PRESETS.filter((p) => p.checked === null).every((p) => p.rate1 === null), true);
+
+// 6. 見出し画像メーカーの配置計算（文字幅は「1文字＝サイズ×1」の仮の測り方で確かめる）
+const NH = require("../note-header/layout.js");
+check("中央の正方形の左端", NH.CROP.x, 305);
+const fake = (t, s) => [...t].length * s;
+check("長い文字は縮む", NH.fitFontSize("あ".repeat(20), 1120, 110, 40, fake), 56);
+check("短い文字は最大", NH.fitFontSize("短い", 1120, 110, 40, fake), 110);
+const items = NH.layout({ title1: "一行目", title2: "二行目", subtitle: "サブ" }, fake);
+check("行数（タイトル2＋サブ1）", items.length, 3);
+check("2行目はアクセント色", items[1].accent, true);
+check("縦方向に収まる", items.every((it) => it.y >= 0 && it.y + it.size <= NH.H), true);
+
 console.log(fail ? `\n失敗 ${fail} 件` : "\nすべて成功");
 process.exit(fail ? 1 : 0);

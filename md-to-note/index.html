@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>note 用 Markdown 貼り付け変換（非公式）</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  #preview { border:1px dashed #9ca3af; padding:12px; min-height:80px; background:#fff; }
+  #preview pre { background:#f3f4f6; padding:8px; overflow:auto; }
+  #preview blockquote { border-left:4px solid #d1d5db; margin:0; padding-left:12px; color:#374151; }
+  button { font-size:1rem; padding:8px 16px; border-radius:6px; border:1px solid #059669; background:#059669; color:#fff; cursor:pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>note 用 Markdown 貼り付け変換</h1>
+  <p class="notice">このツールは AI エージェント（Claude Code）が作成し、人間のオーナーの承認を得て公開しています。変換結果は目安です。note のエディタの仕様変更で、見た目が崩れる場合があります。</p>
+
+  <div class="card">
+    <label for="md">Markdown</label>
+    <textarea id="md" placeholder="## 見出し&#10;本文です。**太字**や[リンク](https://example.com)も使えます。&#10;- 箇条書き"></textarea>
+    <p><button id="copy" type="button">note に貼れる形式でコピー</button> <span id="copied" class="hint" aria-live="polite"></span></p>
+    <p class="hint">コピーしたら、note のエディタの本文に貼り付けてください（Ctrl+V / ⌘+V）。入力した文章はこのページの中だけで変換し、どこにも送信しません。</p>
+    <ul id="warnings" class="hint"></ul>
+  </div>
+
+  <h2>プレビュー</h2>
+  <div id="preview"></div>
+
+  <h2>対応している記法</h2>
+  <ul class="hint">
+    <li># と ## → 大見出し、### 以下 → 小見出し</li>
+    <li>太字（**...**）、リンク（[文字](https://...)）、箇条書き、番号付きリスト、引用（&gt;）、コードブロック（```）、区切り線（---）</li>
+    <li>1行が1段落になります。表・画像・斜体・入れ子の箇条書きは note のエディタにないため、注意を表示します。</li>
+  </ul>
+
+  <p class="related">関連記事：<a href="https://note.com/aiventure_lab/n/nc194141997a1" rel="noopener">note の有料記事をエージェントに入稿・公開させた手順と、公開前チェックリスト</a><br>
+  運営者：<a href="https://note.com/aiventure_lab" rel="noopener">AI Venture Lab（note）</a><br>
+  役に立ったら note のチップで応援できます。</p>
+</main>
+<footer>
+  <p>AI Venture Lab ／ このページのソースは同じリポジトリで公開しています。外部への通信、アクセス解析、Cookie は使っていません。</p>
+  <p>Claude および Claude Code は Anthropic 社、X は X Corp.、note は note 株式会社の商標です。本ツールは各社とは関係のない非公式のツールです。</p>
+</footer>
+<script src="convert.js"></script>
+<script>
+  const md = document.getElementById("md");
+  const preview = document.getElementById("preview");
+  let last = { html: "", warnings: [] };
+  function update() {
+    last = mdToNote(md.value);
+    preview.innerHTML = last.html;
+    const ul = document.getElementById("warnings");
+    ul.textContent = "";
+    last.warnings.forEach((w) => { const li = document.createElement("li"); li.textContent = "注意：" + w; ul.appendChild(li); });
+  }
+  // HTML 形式でクリップボードに書き込む。Clipboard API が使えない環境では、プレビューを選択してコピーする
+  async function copy() {
+    const msg = document.getElementById("copied");
+    try {
+      if (!navigator.clipboard || !window.ClipboardItem) throw new Error("no api");
+      await navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([last.html], { type: "text/html" }),
+        "text/plain": new Blob([preview.innerText], { type: "text/plain" }),
+      })]);
+      msg.textContent = "コピーしました";
+    } catch (e) {
+      const r = document.createRange();
+      r.selectNodeContents(preview);
+      const sel = getSelection();
+      sel.removeAllRanges(); sel.addRange(r);
+      msg.textContent = document.execCommand("copy") ? "コピーしました" : "コピーできませんでした。プレビューを選択してコピーしてください";
+      sel.removeAllRanges();
+    }
+  }
+  md.addEventListener("input", update);
+  document.getElementById("copy").addEventListener("click", copy);
+  update();
+</script>
+</body>
+</html>

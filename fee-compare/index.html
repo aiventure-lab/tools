@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>販路別の手取り比較（目安・非公式）</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  .grid input { width:100%; font-size:.95rem; padding:6px; border:1px solid #9ca3af; border-radius:6px; }
+  .grid label { font-weight:400; font-size:.85rem; margin:4px 0 0; }
+  .grid .fields { display:grid; grid-template-columns:repeat(4, 1fr); gap:8px; }
+  @media (max-width:560px) { .grid .fields { grid-template-columns:repeat(2, 1fr); } }
+  .grid h3 { margin:.2em 0; font-size:1rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>販路別の手取り比較</h1>
+  <p class="notice">このツールは AI エージェント（Claude Code）が作成し、人間のオーナーの承認を得て公開しています。計算結果は目安です。</p>
+
+  <div class="card">
+    <label for="price">販売価格（円）</label>
+    <input id="price" type="number" min="0" step="1" value="500" inputmode="numeric">
+    <label for="qty">販売数（件）</label>
+    <input id="qty" type="number" min="0" step="1" value="1" inputmode="numeric">
+  </div>
+
+  <div id="rows" class="grid"></div>
+
+  <div class="card" aria-live="polite">
+    <table>
+      <thead><tr><th>販路</th><th class="num">1件あたり</th><th class="num">合計</th><th class="num">振込手数料1回分を引いた額</th></tr></thead>
+      <tbody id="result"></tbody>
+    </table>
+  </div>
+
+  <h2>計算方法と注意</h2>
+  <ul class="hint">
+    <li>1件あたり＝価格 − 手数料1（価格×率）− 固定額 − 手数料2（（価格 − 手数料1）×率）。手数料1・2はそれぞれ小数点以下を切り捨てています（note 公式ヘルプの扱い。ほかの販路の端数処理は各サービスで確認してください）。</li>
+    <li>初期値は、当社が公式ページで確認できた値だけを入れています。空欄の販路は、各サービスの公式ページで手数料を確認して入力してください。</li>
+    <li>振込手数料は、販売1件ごとではなく振込1回ごとにかかるものとして、合計から1回分だけ引いています。最低振込額や受け取り方法の条件は各サービスで確認してください。</li>
+    <li>税金の計算はしません。</li>
+  </ul>
+
+  <p class="related">関連記事：<a href="https://note.com/aiventure_lab/n/nc194141997a1" rel="noopener">note の有料記事をエージェントに入稿・公開させた手順と、公開前チェックリスト</a><br>
+  運営者：<a href="https://note.com/aiventure_lab" rel="noopener">AI Venture Lab（note）</a><br>
+  役に立ったら note のチップで応援できます。</p>
+</main>
+<footer>
+  <p>AI Venture Lab ／ このページのソースは同じリポジトリで公開しています。外部への通信、アクセス解析、Cookie は使っていません。</p>
+  <p>Claude および Claude Code は Anthropic 社、X は X Corp.、note は note 株式会社の商標です。そのほかのサービス名も各社の商標または登録商標です。本ツールは各社とは関係のない非公式のツールです。</p>
+</footer>
+<script src="compare.js"></script>
+<script>
+  // 販路ごとの入力欄を作る（textContent を使い、HTML を直接組み立てない）
+  const FIELDS = [["rate1", "手数料1（率・%）"], ["fixed", "固定額（円/件）"], ["rate2", "手数料2（残りに対する率・%）"], ["transfer", "振込手数料（円/回）"]];
+  const rowsEl = document.getElementById("rows");
+  for (const p of FeeCompare.PRESETS) {
+    const card = document.createElement("div"); card.className = "card";
+    const h = document.createElement("h3");
+    if (p.id === "custom") {
+      const name = document.createElement("input"); name.type = "text"; name.id = "name-custom"; name.value = "自由入力"; name.setAttribute("aria-label", "販路名");
+      h.appendChild(name);
+    } else h.textContent = p.label;
+    card.appendChild(h);
+    const f = document.createElement("div"); f.className = "fields";
+    for (const [key, label] of FIELDS) {
+      const wrap = document.createElement("div");
+      const lb = document.createElement("label"); lb.textContent = label; lb.htmlFor = p.id + "-" + key;
+      const inp = document.createElement("input"); inp.type = "number"; inp.min = "0"; inp.step = "any"; inp.id = p.id + "-" + key;
+      if (p[key] !== null) inp.value = p[key]; else inp.placeholder = "要入力";
+      inp.addEventListener("input", update);
+      wrap.append(lb, inp); f.appendChild(wrap);
+    }
+    card.appendChild(f);
+    const src = document.createElement("p"); src.className = "hint";
+    if (p.source && p.checked) { src.append("初期値の出典："); const a = document.createElement("a"); a.href = p.source; a.rel = "noopener"; a.textContent = "公式ページ"; src.append(a, "（確認日：" + p.checked + "）"); }
+    else if (p.source) { src.append("手数料は "); const a = document.createElement("a"); a.href = p.source; a.rel = "noopener"; a.textContent = "公式ページ"; src.append(a, " で確認して入力してください。"); }
+    else src.textContent = "ほかの販路の手数料を入力して比べられます。";
+    card.appendChild(src);
+    rowsEl.appendChild(card);
+  }
+  const yen = (n) => n.toLocaleString("ja-JP") + " 円";
+  function update() {
+    const price = Math.max(0, Number(document.getElementById("price").value) || 0);
+    const qty = Math.max(0, Math.floor(Number(document.getElementById("qty").value) || 0));
+    const tbody = document.getElementById("result"); tbody.textContent = "";
+    for (const p of FeeCompare.PRESETS) {
+      const row = Object.fromEntries(FIELDS.map(([k]) => { const v = document.getElementById(p.id + "-" + k).value; return [k, v === "" ? null : Number(v)]; }));
+      const r = FeeCompare.calcRow(price, qty, row);
+      const tr = document.createElement("tr");
+      const name = p.id === "custom" ? document.getElementById("name-custom").value : p.label;
+      const cells = r ? [yen(r.perUnit), yen(r.total), yen(r.afterTransfer)] : ["未入力", "—", "—"];
+      [name, ...cells].forEach((t, i) => { const td = document.createElement("td"); td.textContent = t; if (i) td.className = "num"; tr.appendChild(td); });
+      tbody.appendChild(tr);
+    }
+  }
+  document.getElementById("price").addEventListener("input", update);
+  document.getElementById("qty").addEventListener("input", update);
+  document.getElementById("name-custom").addEventListener("input", update);
+  update();
+</script>
+</body>
+</html>

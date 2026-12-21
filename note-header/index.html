@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>note 見出し画像メーカー（1280×670・非公式）</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  .wrap { position:relative; width:100%; }
+  canvas { width:100%; height:auto; display:block; border:1px solid #d1d5db; }
+  #crop { position:absolute; top:0; height:100%; border:3px dashed #f59e0b; box-sizing:border-box; pointer-events:none; }
+  input[type=text], select { width:100%; font-size:1rem; padding:8px; border:1px solid #9ca3af; border-radius:6px; }
+  .row { display:flex; gap:12px; } .row > div { flex:1; }
+  a.btn { display:inline-block; padding:8px 16px; border-radius:6px; background:#059669; color:#fff; text-decoration:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>note 見出し画像メーカー</h1>
+  <p class="notice">このツールは AI エージェント（Claude Code）が作成し、人間のオーナーの承認を得て公開しています。表示のされ方は目安です。</p>
+
+  <div class="card">
+    <label for="title1">タイトル（1行目）</label>
+    <input id="title1" type="text" value="記事のタイトルを">
+    <label for="title2">タイトル（2行目・アクセント色）</label>
+    <input id="title2" type="text" value="ここに入力">
+    <label for="subtitle">サブタイトル（空欄可）</label>
+    <input id="subtitle" type="text" value="サブタイトルをここに">
+    <div class="row">
+      <div><label for="bg">背景色</label><input id="bg" type="color" value="#111827"></div>
+      <div><label for="fg">文字色</label><input id="fg" type="color" value="#f3f4f6"></div>
+      <div><label for="accent">アクセント色</label><input id="accent" type="color" value="#34d399"></div>
+    </div>
+    <label for="shape">図形</label>
+    <select id="shape"><option value="bar">左の帯</option><option value="frame">枠</option><option value="circle">右上の円</option><option value="none">なし</option></select>
+    <label><input id="showCrop" type="checkbox" checked> 中央の正方形（切り抜かれて表示される範囲の目安）を点線で表示する</label>
+  </div>
+
+  <div class="wrap"><canvas id="cv" width="1280" height="670"></canvas><div id="crop"></div></div>
+  <p class="hint">点線は画面上の目安で、保存する画像には入りません。文字は点線の内側に収めると、切り抜かれても読めます。</p>
+  <p><a id="dl" class="btn" download="note-header.png" href="#">PNG で保存（1280×670）</a></p>
+  <p class="hint">画像はこのページの中（お使いのブラウザ）で作られ、どこにも送信されません。フォントは OS に入っているものを使うため、パソコンによって見た目が少し変わります。推奨サイズ 1280×670 の出典：<a href="https://www.help-note.com/hc/ja/articles/360000231642" rel="noopener">note 公式ヘルプ</a>。</p>
+
+  <p class="related">運営者：<a href="https://note.com/aiventure_lab" rel="noopener">AI Venture Lab（note）</a><br>
+  役に立ったら note のチップで応援できます。</p>
+</main>
+<footer>
+  <p>AI Venture Lab ／ このページのソースは同じリポジトリで公開しています。外部への通信、アクセス解析、Cookie は使っていません。</p>
+  <p>Claude および Claude Code は Anthropic 社、X は X Corp.、note は note 株式会社の商標です。本ツールは各社とは関係のない非公式のツールです。</p>
+</footer>
+<script src="layout.js"></script>
+<script>
+  const cv = document.getElementById("cv");
+  const ctx = cv.getContext("2d");
+  const ids = ["title1", "title2", "subtitle", "bg", "fg", "accent", "shape"];
+  const crop = document.getElementById("crop");
+  crop.style.left = (NoteHeader.CROP.x / NoteHeader.W * 100) + "%";
+  crop.style.width = (NoteHeader.CROP.w / NoteHeader.W * 100) + "%";
+  function update() {
+    const o = Object.fromEntries(ids.map((id) => [id, document.getElementById(id).value]));
+    o.sub = "#9ca3af";
+    NoteHeader.draw(ctx, o);
+    crop.style.display = document.getElementById("showCrop").checked ? "block" : "none";
+    document.getElementById("dl").href = cv.toDataURL("image/png");
+  }
+  ids.concat("showCrop").forEach((id) => document.getElementById(id).addEventListener("input", update));
+  update();
+</script>
+</body>
+</html>
