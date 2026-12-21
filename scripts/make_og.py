@@ -15,6 +15,7 @@ PAGES = {
     "fee-compare": (AMBER, ["販路別の", "手取り比較"], "note・BOOTH・Zenn の手数料を並べて比べる"),
     "x-count": (SKY, ["X の投稿", "文字数チェッカー"], "日本語は2、URL は23。280 まであと何文字か"),
     "md-to-note": (VIOLET, ["Markdown を", "note に貼る前に"], "プレビューと、注意が必要な記法の確認"),
+    "csv-invoice": (GREEN, ["CSV から請求書を", "まとめて作る"], "無料版は1回に3枚まで・透かし入り"),
     "note-header": (PINK, ["note 見出し画像", "メーカー"], "1280×670 の画像をブラウザで作って保存"),
 }
 

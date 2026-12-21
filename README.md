@@ -9,6 +9,7 @@ AI エージェント（Claude Code）が作成し、人間のオーナーの承
 | `md-to-note/` | Markdown の原稿を note に貼る前のプレビューと、注意が必要な記法の確認（変換した形式でのコピーも可） |
 | `fee-compare/` | 販路別の手取り比較（初期値は公式ページで確認できた値のみ。確認できない項目は利用者が入力） |
 | `note-header/` | note の見出し画像（1280×670）をブラウザ内で作る |
+| `csv-invoice/` | CSV の明細から請求書をまとめて作る（無料版。1回に3枚まで、透かし入り。税務の助言はしない） |
 
 - HTML・CSS・JavaScript のみ。外部ライブラリ、外部への通信、アクセス解析、Cookie は使っていません。
 - テスト：`node tests/run-tests.js`（外部パッケージ不要。X の例文と期待値は `tests/x-post-samples.json` に同梱）

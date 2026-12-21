@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = "https://aiventure-lab.github.io/tools/"
-LASTMOD = "2026-12-21"
+LASTMOD = "2026-12-22"
 
 PAGES = {
     "": dict(og="top", title="AI Venture Lab の無料ツール",
@@ -28,6 +28,10 @@ PAGES = {
     "note-header/": dict(og="note-header", title="note 向け見出し画像メーカー（1280×670・非公式）",
              desc="note の見出し画像（推奨サイズ 1280×670）をブラウザで作る無料ツール（非公式）です。タイトルと色を選ぶだけで PNG を保存でき、中央の切り抜き範囲の目安も表示します。",
              related=["md-to-note/"]),
+    # このページの本体は products/tools-a1-invoice/build.py --web が作る。作り直したら、このスクリプトも実行する
+    "csv-invoice/": dict(og="csv-invoice", title="CSV 一括請求書メーカー（無料版）",
+             desc="CSV の明細から請求書をまとめて作り、ブラウザの印刷で PDF に保存できる無料ツールです。税率10%と8%に対応し、無料版は1回に3枚まで、透かしが入ります。登録不要で、入力した内容はどこにも送信しません。",
+             related=[]),
 }
 NAMES = {
     "note-fee/": "note 有料記事の手取り計算機", "fee-compare/": "販路別の手取り比較",

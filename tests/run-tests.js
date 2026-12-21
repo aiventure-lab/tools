@@ -100,7 +100,7 @@ check("縦方向に収まる", items.every((it) => it.y >= 0 && it.y + it.size <
 const BASE = "https://aiventure-lab.github.io/tools/";
 const root = path.join(__dirname, "..");
 const sitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
-const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/"];
+const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "csv-invoice/"];
 check("サイトマップのページ数", (sitemap.match(/<loc>/g) || []).length, pages.length);
 for (const pg of pages) {
   const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
@@ -128,6 +128,14 @@ for (const pg of ["note-fee/", "fee-compare/", "x-count/", "md-to-note/"]) {
   const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
   check(`${pg}：無料で読める記事へのリンクがある`, h.includes("無料で読める記事：<a href=\"https://note.com/aiventure_lab/n/"), true);
 }
+
+// 10. CSV 一括請求書メーカー（無料版）：公開するのは無料版だけ。有料版の処理が混ざっていたら失敗にする
+const inv = fs.readFileSync(path.join(root, "csv-invoice/index.html"), "utf8");
+check("csv-invoice：無料版として動く", inv.includes('const EDITION = "free";'), true);
+check("csv-invoice：有料版の処理が入っていない", /Infinity|pro:start|name: "pro"/.test(inv), false);
+check("csv-invoice：外部のファイルを読み込まない", /<script[^>]+src=|<link[^>]+stylesheet|fetch\(|XMLHttpRequest/.test(inv), false);
+check("csv-invoice：税務の助言をしない旨の表示", inv.includes("税務の判断や助言は行いません"), true);
+check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sjis.csv"].every((f) => fs.existsSync(path.join(root, "csv-invoice/sample", f))), true);
 
 console.log(fail ? `\n失敗 ${fail} 件` : "\nすべて成功");
 process.exit(fail ? 1 : 0);
