@@ -14,10 +14,18 @@ function check(name, got, want) {
 
 // 1. 手取り計算機：note 公式ヘルプの例（1,000円・5%・10%・270円・1件）
 const r = calcNoteFee({ price: 1000, payRate: 5, platformRate: 10, transferFee: 270, qty: 1 });
+check("事務手数料（公式の例）", r.payFee, 50);
+check("利用料（公式の例）", r.platformFee, 95);
 check("1件あたり", r.perUnit, 855);
 check("振込手数料を引いた額", r.totalAfterTransfer, 585);
 const r3 = calcNoteFee({ price: 300, payRate: 5, platformRate: 10, transferFee: 270, qty: 3 });
-check("300円×3件の合計", r3.total, 771); // 300-15=285, 285-28.5=256.5→257（四捨五入）×3
+check("300円×3件の合計", r3.total, 771); // 300 − 事務手数料15 − 利用料 floor(28.5)=28 → 257、×3
+const { PAY_METHODS } = require("../note-fee/calc.js");
+check("決済手段は6種類", PAY_METHODS.length, 6);
+// 切り捨ての確認：PayPal 6.5%、333円 → 事務手数料 floor(21.645)=21、利用料 floor(31.2)=31、手取り281
+check("PayPal 333円", calcNoteFee({ price: 333, payRate: 6.5, platformRate: 10, transferFee: 270, qty: 1 }).perUnit, 281);
+check("キャリア決済 1,000円", calcNoteFee({ price: 1000, payRate: 15, platformRate: 10, transferFee: 270, qty: 1 }).perUnit, 765);
+check("定期購読マガジン 20%", calcNoteFee({ price: 1000, payRate: 5, platformRate: 20, transferFee: 270, qty: 1 }).perUnit, 760);
 
 // 2. 文字数チェッカーの基本
 check("ASCII 5文字", countWeight("hello").weight, 5);

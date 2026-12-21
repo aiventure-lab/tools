@@ -14,12 +14,14 @@
   <div class="card">
     <label for="price">販売価格（円）</label>
     <input id="price" type="number" min="0" step="1" value="1000" inputmode="numeric">
-    <label for="payRate">決済手数料率（%）</label>
+    <label for="method">購入者の決済手段</label>
+    <select id="method" style="width:100%;font-size:1rem;padding:8px;"></select>
+    <label for="payRate">事務手数料率（%）</label>
     <input id="payRate" type="number" min="0" max="100" step="0.1" value="5" inputmode="decimal">
-    <div class="hint">決済方法によって異なります（例：キャリア決済は15%）。初期値はクレジットカードの例です。</div>
+    <div class="hint">決済手段を選ぶと自動で入ります（クレジットカード5%、携帯キャリア決済15%、PayPay 7%、Amazon Pay 7%、noteポイント10%、PayPal 6.5%）。直接入力もできます。</div>
     <label for="platformRate">プラットフォーム利用料率（%）</label>
     <input id="platformRate" type="number" min="0" max="100" step="0.1" value="10" inputmode="decimal">
-    <div class="hint">決済手数料を引いた残りにかかります。</div>
+    <div class="hint">「売上 − 事務手数料」にかかります。有料記事・有料マガジン・チップ・メンバーシップは10%、定期購読マガジンは20%です。</div>
     <label for="transferFee">振込手数料（円）</label>
     <input id="transferFee" type="number" min="0" step="1" value="270" inputmode="numeric">
     <div class="hint">記事1本ごとではなく、振込1回ごとにかかります。</div>
@@ -29,7 +31,7 @@
 
   <div class="card" aria-live="polite">
     <table>
-      <tr><td>決済手数料（1件あたり）</td><td class="num" id="outPay"></td></tr>
+      <tr><td>事務手数料（1件あたり）</td><td class="num" id="outPay"></td></tr>
       <tr><td>プラットフォーム利用料（1件あたり）</td><td class="num" id="outPlatform"></td></tr>
       <tr><td>手取り（1件あたり）</td><td class="num big" id="outPer"></td></tr>
       <tr><td>合計（振込手数料を含まない）</td><td class="num big" id="outTotal"></td></tr>
@@ -40,7 +42,8 @@
 
   <h2>計算方法と注意</h2>
   <ul class="hint">
-    <li>1件あたり＝価格 − 決済手数料（価格×率）− 利用料（残り×率）。小数点以下は四捨五入した目安です。合計＝1件あたり×販売数。</li>
+    <li>1件あたり＝価格 − 事務手数料（価格×率）− 利用料（（価格 − 事務手数料）×率）。note 公式ヘルプに合わせ、事務手数料と利用料はそれぞれ小数点以下を切り捨てています。合計＝1件あたり×販売数。</li>
+    <li>公式の例：1,000円をクレジットカードで1件 → 事務手数料50円、利用料95円、振込金額585円（このツールの初期値と同じ結果になります）。</li>
     <li>初期値の出典：<a href="https://www.help-note.com/hc/ja/articles/360011358873" rel="noopener">note 公式ヘルプ「手数料」</a>（確認日：2026-12-21）。最新の手数料は note のヘルプと管理画面で確認してください。</li>
     <li>税金の計算はしません。</li>
   </ul>
@@ -57,6 +60,15 @@
 <script>
   // 入力が変わるたびに再計算する
   const ids = ["price", "payRate", "platformRate", "transferFee", "qty"];
+  // 決済手段の選択肢を作り、選んだら事務手数料率の欄に反映する
+  const sel = document.getElementById("method");
+  NOTE_PAY_METHODS.forEach((m) => sel.add(new Option(m.label + "（" + m.rate + "%）", m.rate)));
+  sel.add(new Option("その他（手入力）", ""));
+  sel.addEventListener("change", () => { if (sel.value !== "") { document.getElementById("payRate").value = sel.value; update(); } });
+  document.getElementById("payRate").addEventListener("input", () => {
+    const v = document.getElementById("payRate").value;
+    sel.value = [...sel.options].some((o) => o.value === v) ? v : "";
+  });
   const yen = (n) => n.toLocaleString("ja-JP") + " 円";
   function update() {
     const v = Object.fromEntries(ids.map((id) => [id, Math.max(0, Number(document.getElementById(id).value) || 0)]));
