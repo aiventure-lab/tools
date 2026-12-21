@@ -38,23 +38,12 @@ check("国旗", countWeight("🇯🇵").weight, 2);
 check("全角ダッシュ類（U+2014）は1", countWeight("\u2014").weight, 1);
 check("NFC 正規化（が＝か＋濁点）", countWeight("\u304b\u3099").weight, 2);
 
-// 3. 承認済み X 投稿13本：記録値（簡易計算）と突き合わせる
-const dir = path.join(__dirname, "..", "..", "x-posts");
-const diffs = [];
-let n = 0;
-for (const f of fs.readdirSync(dir).filter((x) => /^day-\d+\.md$/.test(x)).sort()) {
-  const md = fs.readFileSync(path.join(dir, f), "utf8").replace(/\r\n/g, "\n");
-  const re = /```text\n([\s\S]*?)\n```\n（文字数の重み：(\d+)／280）/g;
-  for (const m of md.matchAll(re)) {
-    n++;
-    const got = countWeight(m[1]).weight;
-    const want = Number(m[2]);
-    check(`${f} #${n}`, got, want);
-    if (got !== want) diffs.push({ f, text: m[1], got, want });
-  }
-}
-check("突き合わせた投稿の本数", n, 13);
-for (const d of diffs) console.log(`--- ずれ ${d.f}: 本実装 ${d.got} / 記録 ${d.want}\n${d.text}`);
+// 3. テスト専用の架空の例文13本（期待値は twitter-text v3 の数え方で手計算したもの）と突き合わせる
+//    「…」(U+2026) は重み1の範囲（U+2010〜U+201F）の外なので重み2、「“ ”」「—」「′」は重み1
+const samples = JSON.parse(fs.readFileSync(path.join(__dirname, "x-post-samples.json"), "utf8"));
+for (const s of samples) check(s.id, countWeight(s.text).weight, s.weight);
+check("例文の本数", samples.length, 13);
+check("280超えの判定", countWeight(samples[12].text).over, true);
 
 console.log(fail ? `\n失敗 ${fail} 件` : "\nすべて成功");
 process.exit(fail ? 1 : 0);
