@@ -28,11 +28,11 @@
     { id: "note", label: "note（有料記事・クレジットカード）", rate1: 5, round1: "floor", fixed: 0, rate2: 10, transfer: 270,
       source: "https://www.help-note.com/hc/ja/articles/360011358873", checked: "2026-12-21" },
     // BOOTH：サービス利用料 5.6%＋45円（2025-10-28 13時以降の注文）、小数点以下切り上げ。
-    // 45円は整数なので、切り上げが率の部分だけでも合計でも結果は同じになる。振込の条件は未確認のため空欄
+    // 切り上げを率の部分に適用するか合計に適用するかは原文で明示されていないため、「5.6%部分を切り上げ＋45円」で計算する（目安）。振込手数料は未確認のため空欄
     { id: "booth", label: "BOOTH（サービス利用料）", rate1: 5.6, round1: "ceil", fixed: 45, rate2: 0, transfer: null,
       source: "https://booth.pm/announcements/832", checked: "2026-12-21" },
-    // Zenn：決済手数料3.6%、プラットフォーム手数料（販売対価 − 決済手数料）×10%。端数処理と出金の条件は未確認
-    { id: "zenn", label: "Zenn（有料本・有料記事）", rate1: 3.6, fixed: 0, rate2: 10, transfer: null,
+    // Zenn：決済手数料3.6%、プラットフォーム手数料（販売対価 − 決済手数料）×10%、現金での出金手数料は1回350円（Zenn 規約）。端数処理は未確認
+    { id: "zenn", label: "Zenn（有料本・有料記事）", rate1: 3.6, fixed: 0, rate2: 10, transfer: 350,
       source: "https://zenn.dev/terms/transaction-law", checked: "2026-12-21" },
     { id: "custom", label: "自由入力", rate1: null, fixed: null, rate2: null, transfer: null, source: null, checked: null },
   ];

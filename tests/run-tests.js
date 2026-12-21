@@ -81,7 +81,8 @@ check("BOOTH 1,000円（56＋45円）", calcRow(1000, 1, booth).perUnit, 899);
 check("BOOTH 333円（18.648→切り上げ19＋45円）", calcRow(333, 1, booth).perUnit, 269);
 check("BOOTH 500円×2件", calcRow(500, 2, booth).total, 854);
 check("Zenn 1,000円（36、964×10%→96）", calcRow(1000, 1, zenn).perUnit, 868);
-check("BOOTH・Zenn の振込手数料は未確認のため空欄", [booth.transfer, zenn.transfer].every((v) => v === null), true);
+check("BOOTH の振込手数料は未確認のため空欄", booth.transfer, null);
+check("Zenn 1,000円の出金後（868−350）", calcRow(1000, 1, zenn).afterTransfer, 518);
 check("自由入力の初期値は空", PRESETS.find((p) => p.id === "custom").rate1, null);
 
 // 6. 見出し画像メーカーの配置計算（文字幅は「1文字＝サイズ×1」の仮の測り方で確かめる）
