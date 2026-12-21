@@ -1,0 +1,52 @@
+// テスト：node tests/run-tests.js で実行する（外部パッケージ不要）
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const { calcNoteFee } = require("../note-fee/calc.js");
+const { countWeight } = require("../x-count/count.js");
+
+let fail = 0;
+function check(name, got, want) {
+  const ok = got === want;
+  if (!ok) fail++;
+  console.log(`${ok ? "OK  " : "NG  "} ${name}: ${got}${ok ? "" : `（期待値 ${want}）`}`);
+}
+
+// 1. 手取り計算機：note 公式ヘルプの例（1,000円・5%・10%・270円・1件）
+const r = calcNoteFee({ price: 1000, payRate: 5, platformRate: 10, transferFee: 270, qty: 1 });
+check("1件あたり", r.perUnit, 855);
+check("振込手数料を引いた額", r.totalAfterTransfer, 585);
+const r3 = calcNoteFee({ price: 300, payRate: 5, platformRate: 10, transferFee: 270, qty: 3 });
+check("300円×3件の合計", r3.total, 771); // 300-15=285, 285-28.5=256.5→257（四捨五入）×3
+
+// 2. 文字数チェッカーの基本
+check("ASCII 5文字", countWeight("hello").weight, 5);
+check("日本語 3文字", countWeight("日本語").weight, 6);
+check("URL は23", countWeight("https://example.com/very/long/path?x=1").weight, 23);
+check("URL＋日本語の句点", countWeight("見て https://a.jp/x。").weight, 4 + 1 + 23 + 2);
+check("絵文字1つ", countWeight("😀").weight, 2);
+check("ZWJ 結合絵文字", countWeight("👨‍👩‍👧").weight, 2);
+check("国旗", countWeight("🇯🇵").weight, 2);
+check("全角ダッシュ類（U+2014）は1", countWeight("\u2014").weight, 1);
+check("NFC 正規化（が＝か＋濁点）", countWeight("\u304b\u3099").weight, 2);
+
+// 3. 承認済み X 投稿13本：記録値（簡易計算）と突き合わせる
+const dir = path.join(__dirname, "..", "..", "x-posts");
+const diffs = [];
+let n = 0;
+for (const f of fs.readdirSync(dir).filter((x) => /^day-\d+\.md$/.test(x)).sort()) {
+  const md = fs.readFileSync(path.join(dir, f), "utf8").replace(/\r\n/g, "\n");
+  const re = /```text\n([\s\S]*?)\n```\n（文字数の重み：(\d+)／280）/g;
+  for (const m of md.matchAll(re)) {
+    n++;
+    const got = countWeight(m[1]).weight;
+    const want = Number(m[2]);
+    check(`${f} #${n}`, got, want);
+    if (got !== want) diffs.push({ f, text: m[1], got, want });
+  }
+}
+check("突き合わせた投稿の本数", n, 13);
+for (const d of diffs) console.log(`--- ずれ ${d.f}: 本実装 ${d.got} / 記録 ${d.want}\n${d.text}`);
+
+console.log(fail ? `\n失敗 ${fail} 件` : "\nすべて成功");
+process.exit(fail ? 1 : 0);

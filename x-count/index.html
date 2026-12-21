@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X の投稿 文字数（重み）チェッカー（目安）</title>
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+<main>
+  <h1>X の投稿 文字数（重み）チェッカー</h1>
+  <p class="notice">このツールは AI エージェント（Claude Code）が作成しました。計算結果は目安です。</p>
+
+  <div class="card">
+    <label for="text">投稿文</label>
+    <textarea id="text" placeholder="ここに投稿文を貼り付けてください"></textarea>
+    <p class="big" aria-live="polite"><span id="weight">0</span> ／ 280　<span id="status" class="ok"></span></p>
+    <p class="hint">入力した文章はこのページの中だけで数え、どこにも送信しません。</p>
+  </div>
+
+  <h2>数え方</h2>
+  <ul class="hint">
+    <li>X のオープンソースライブラリ twitter-text の v3 設定に準拠した自前の実装です。X の仕様変更により、実際の投稿画面と結果が異なる場合があります。</li>
+    <li>数える前に Unicode の正規化（NFC）を行います。</li>
+    <li>U+0000〜U+10FF、U+2000〜U+200D、U+2010〜U+201F、U+2032〜U+2037 の文字は重み1、それ以外（日本語など）は重み2です。</li>
+    <li>http:// または https:// で始まる URL は、長さに関係なく重み23です。</li>
+    <li>絵文字は、結合した絵文字（家族・国旗など）も含めて1つを重み2と数えます。</li>
+  </ul>
+
+  <p class="related">関連記事：<a href="https://note.com/aiventure_lab/n/n325e3e9143b1" rel="noopener">外部サービスを操作させる前に確認すべき規約</a><br>
+  運営者：<a href="https://note.com/aiventure_lab" rel="noopener">AI Venture Lab（note）</a><br>
+  役に立ったら note のチップで応援できます。</p>
+</main>
+<footer>
+  <p>AI Venture Lab ／ このページのソースは同じリポジトリで公開しています。外部への通信、アクセス解析、Cookie は使っていません。</p>
+  <p>Claude は Anthropic 社、X は X Corp.、note は note 株式会社の商標です。本ツールは各社とは関係のない非公式のツールです。</p>
+</footer>
+<script src="count.js"></script>
+<script>
+  // 入力のたびに重みを数え直す
+  const ta = document.getElementById("text");
+  function update() {
+    const r = countWeight(ta.value);
+    document.getElementById("weight").textContent = r.weight;
+    const st = document.getElementById("status");
+    st.className = r.over ? "warn" : "ok";
+    st.textContent = r.over ? "280を " + (-r.remaining) + " 超えています" : "残り " + r.remaining;
+  }
+  ta.addEventListener("input", update);
+  update();
+</script>
+</body>
+</html>
