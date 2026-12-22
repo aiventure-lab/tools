@@ -66,7 +66,7 @@ def patches(sample_text):
          '  <div class="card" id="proLink">\n'
          '    <h2>有料版について（1,980円・税込）</h2>\n'
          '    <p class="hint">有料版は、1回に作れる請求書の枚数に制限がなく、透かしが入りません。このツールの形式に加えて、Misoca・マネーフォワード クラウド請求書の CSV も読み込めます。計算と記載の内容は無料版と同じです。</p>\n'
-         '    <p class="hint">有料版は HTML ファイル1つ（サンプル CSV と説明書つき）で、お使いの PC に保存してブラウザで開きます。当社の環境（Windows 11 の Microsoft Edge）では、請求書1,000枚分（1枚に明細1行）の CSV の読み込みと作成の処理を確かめています。PDF に保存するときの時間は、お使いの PC とブラウザによって変わります。</p>\n'
+         '    <p class="hint">有料版は HTML ファイル1つ（サンプル CSV と説明書つき）で、お使いの PC に保存してブラウザで開きます。請求書1,000枚分（1枚に明細1行）の CSV の読み込みと作成の処理は、当社の自動テストで確かめています（ブラウザでの1,000枚分の印刷・PDF への保存は確かめていません）。PDF に保存するときの時間は、お使いの PC とブラウザによって変わります。</p>\n'
          f'    <p><a href="{PRO_URL}" rel="noopener">有料版の販売ページを開く</a></p>\n'
          '  </div>\n'),
         # 7. サンプルのダウンロードは上に移したので、下には動作環境だけを残す
@@ -88,6 +88,10 @@ def patches(sample_text):
          '    $("summary").scrollIntoView({ block: "center" });\n'
          '  });\n'
          '  $("print").addEventListener("click", () => window.print());\n'),
+        # 9. サンプルで入れた架空の発行者名を、自分の CSV を読み込んだときに消す（架空の名前のまま本物の請求書を作らないため）
+        ('  $("csv").addEventListener("change", async () => {\n',
+         '  $("csv").addEventListener("change", async () => {\n'
+         '    if ($("s-name").value.trim() === "サンプル発行者（架空）") { $("s-name").value = ""; }\n'),
     ]
 
 

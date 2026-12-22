@@ -6,6 +6,7 @@ const { calcNoteFee } = require("../note-fee/calc.js");
 const { countWeight } = require("../x-count/count.js");
 
 let fail = 0;
+const pending = []; // 非同期の確認（画面の処理）。最後にすべて待ってから結果を出す
 function check(name, got, want) {
   const ok = got === want;
   if (!ok) fail++;
@@ -205,7 +206,57 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   const bad = runCsv(sampleForRun + "INV-0009,誤りのある取引先（架空）,2027-01-31,2027-02-28,保守,1,千円,10,,2027-01-31\n");
   check("誤りのある CSV：エラー1件（7行目）", bad.errors.length === 1 && bad.errors[0].line === 7, true);
   check("誤りのある CSV：印刷を止める", bad.blockers.length > 0, true);
+
+  // 画面の処理：最小限の DOM の代わりを作り、ページの操作用のスクリプトを動かす（外部パッケージを使わないため）
+  const uiSrc = (inv.match(/<script>\n(\s*\/\/ 版（無料版・有料版）[\s\S]*?)<\/script>/) || [])[1] || "";
+  const els = {};
+  const mkEl = (tag, id) => {
+    const el = { tag, id, value: "", checked: false, hidden: false, disabled: false, title: "", innerHTML: "", dataset: {}, files: [], options: [], children: [], listeners: {},
+      addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
+      appendChild(c) { this.children.push(c); return c; }, append(...cs) { this.children.push(...cs); },
+      add(o) { this.options.push(o); }, scrollIntoView() {}, click() {}, dispatchEvent() {} };
+    let text = "";
+    Object.defineProperty(el, "textContent", { get: () => text, set: (v) => { text = String(v); el.children = []; } });
+    return el;
+  };
+  const defaults = { enc: "auto", preset: "auto", "s-basis": "exclusive", "s-round": "floor" };
+  const document = {
+    getElementById(id) {
+      if (!els[id]) { els[id] = mkEl("div", id); if (id in defaults) els[id].value = defaults[id]; }
+      if (id === "preset" && !els[id].options.length) for (const v of ["auto", "standard", "misoca", "moneyforward"]) els[id].options.push({ value: v, remove() { els.preset.options = els.preset.options.filter((o) => o !== this); } });
+      return els[id];
+    },
+    createElement: (tag) => mkEl(tag),
+    querySelectorAll(sel) {
+      if (sel !== "#mapping select") return [];
+      const out = [], walk = (e) => { for (const c of e.children) { if (c.tag === "select") out.push(c); walk(c); } };
+      walk(document.getElementById("mapping")); return out;
+    },
+  };
+  function Option(text, value) { return { text, value }; }
+  let uiOk = true;
+  try { new Function("document", "InvoiceCore", "Option", "Event", "window", "URL", "Blob", "alert", uiSrc)(document, C, Option, function () {}, {}, {}, function () {}, () => {}); }
+  catch (e) { uiOk = false; console.log(e.message); }
+  check("画面：操作用のスクリプトを動かせる", uiOk && uiSrc.length > 0, true);
+  const fire = (id, type) => Promise.all(((els[id] && els[id].listeners[type]) || []).map((fn) => fn()));
+  // 正常系：サンプルで試すと、架空の発行者名が入り、3枚ができて印刷できる
+  fire("trySample", "click");
+  check("画面：サンプルで発行者名に架空の名前が入る", document.getElementById("s-name").value, "サンプル発行者（架空）");
+  check("画面：サンプルで3枚になり印刷できる", document.getElementById("summary").textContent.startsWith("請求書 3 枚") && document.getElementById("print").disabled === false, true);
+  // サンプルのあとに自分の CSV を読み込むと、架空の発行者名は消える（架空の名前のまま本物の請求書を作らないため）
+  const ownCsv = Buffer.from("取引先,発行日,品目,数量,単価,税率,取引年月日\n自社の取引先,2027-02-28,保守,1,5000,10,2027-02-28\n", "utf8");
+  document.getElementById("csv").files = [{ arrayBuffer: async () => ownCsv.buffer.slice(ownCsv.byteOffset, ownCsv.byteOffset + ownCsv.length) }];
+  const afterOwn = fire("csv", "change").then(() => {
+    check("画面：サンプルのあとに自分の CSV を読むと発行者名が空に戻る", document.getElementById("s-name").value, "");
+    check("画面：自分の CSV で1枚になる", document.getElementById("summary").textContent.startsWith("請求書 1 枚"), true);
+    // 利用者が自分で入れた発行者名は、CSV を読み込んでも消さない
+    document.getElementById("s-name").value = "自社（架空）";
+    return fire("csv", "change");
+  }).then(() => check("画面：自分で入れた発行者名は残る", document.getElementById("s-name").value, "自社（架空）"));
+  pending.push(afterOwn);
 }
 
-console.log(fail ? `\n失敗 ${fail} 件` : "\nすべて成功");
-process.exit(fail ? 1 : 0);
+Promise.all(pending).catch((e) => { fail++; console.log("NG   非同期の確認で例外: " + e.message); }).then(() => {
+  console.log(fail ? `\n失敗 ${fail} 件` : "\nすべて成功");
+  process.exit(fail ? 1 : 0);
+});
