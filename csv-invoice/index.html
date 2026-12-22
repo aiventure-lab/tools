@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- seo:start -->
+<meta name="description" content="CSV の明細から請求書をまとめて作り、ブラウザの印刷で PDF に保存できる無料ツールです。税率10%と8%に対応し、無料版は1回に3枚まで、透かしが入ります。登録不要で、入力した内容はどこにも送信しません。">
+<link rel="canonical" href="https://aiventure-lab.github.io/tools/csv-invoice/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AI Venture Lab の無料ツール">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="CSV 一括請求書メーカー（無料版）">
+<meta property="og:description" content="CSV の明細から請求書をまとめて作り、ブラウザの印刷で PDF に保存できる無料ツールです。税率10%と8%に対応し、無料版は1回に3枚まで、透かしが入ります。登録不要で、入力した内容はどこにも送信しません。">
+<meta property="og:url" content="https://aiventure-lab.github.io/tools/csv-invoice/">
+<meta property="og:image" content="https://aiventure-lab.github.io/tools/assets/og/csv-invoice.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<!-- seo:end -->
+<title>CSV 一括請求書メーカー（オフライン版）</title>
+<style>
+  body { font-family: "Yu Gothic UI", "Meiryo", system-ui, sans-serif; margin: 0; background: #f3f4f6; color: #111827; }
+  .app { max-width: 960px; margin: 0 auto; padding: 16px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  label { display: block; font-size: .85rem; margin: 8px 0 2px; color: #374151; }
+  input[type=text], select { width: 100%; box-sizing: border-box; padding: 6px; border: 1px solid #9ca3af; border-radius: 6px; font-size: .95rem; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 16px; }
+  .hint { color: #6b7280; font-size: .82rem; }
+  .err { color: #b91c1c; font-size: .85rem; }
+  table.cmp { border-collapse: collapse; font-size: .85rem; width: 100%; }
+  table.cmp th, table.cmp td { border: 1px solid #e5e7eb; padding: 4px 8px; text-align: left; }
+  .warn { color: #92400e; font-size: .85rem; }
+  button { padding: 8px 14px; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; cursor: pointer; font-size: .95rem; }
+  button.sub { background: #fff; color: #2563eb; }
+  /* 請求書（A4 1枚ずつ） */
+  .invoice { position: relative; background: #fff; width: 190mm; min-height: 260mm; margin: 12px auto; padding: 14mm; box-sizing: border-box; font-size: 10.5pt; page-break-after: always; break-after: page; }
+  .invoice h1 { text-align: center; letter-spacing: .5em; font-size: 20pt; margin: 0 0 2mm; }
+  .invoice .qualified { text-align: center; font-size: 9pt; margin: 0 0 6mm; color: #374151; }
+  .invoice .head { display: flex; justify-content: space-between; gap: 10mm; }
+  .invoice .client { font-size: 14pt; border-bottom: 1px solid #111; padding-bottom: 2mm; }
+  .invoice .total strong { font-size: 15pt; }
+  .invoice .from { text-align: right; font-size: 9.5pt; }
+  .invoice .from p, .invoice .to p { margin: 1mm 0; }
+  .invoice .issuer { font-weight: bold; font-size: 11pt; }
+  .invoice table { width: 100%; border-collapse: collapse; margin-top: 6mm; }
+  .invoice th, .invoice td { border: 1px solid #9ca3af; padding: 1.5mm 2mm; }
+  .invoice th { background: #f3f4f6; }
+  .invoice td.n { text-align: right; white-space: nowrap; }
+  .invoice .sums { width: 60%; margin-left: auto; }
+  .invoice .small { font-size: 8.5pt; color: #374151; }
+  .invoice .wm { position: absolute; top: 45%; left: 0; right: 0; text-align: center; font-size: 60pt; color: rgba(0,0,0,.08); transform: rotate(-20deg); pointer-events: none; }
+  @page { size: A4; margin: 10mm; }
+  @media print {
+    body { background: #fff; }
+    .no-print { display: none !important; }
+    .invoice { margin: 0; width: auto; min-height: auto; padding: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="app no-print">
+  <h1 style="font-size:1.3rem">CSV 一括請求書メーカー（オフライン版）</h1>
+  <p class="hint" style="border-left:4px solid #2563eb;padding-left:8px">このツールは、入力された内容から請求書の書式を作る道具です。税務の判断や助言は行いません。適格請求書（インボイス）の記載事項と消費税額の計算は、2026年12月時点で当社が国税庁の公表資料で確認した内容に基づいて作っていますが、内容の正しさ・最新性を保証するものではありません。登録番号の有効性、税率の判断、端数処理の方法の選択、帳簿への記載などは、利用者ご自身で確認し、必要に応じて税務署や税理士にご相談ください。</p>
+  <p class="hint">アカウント不要・データは PC から出ません（このファイルはブラウザの中だけで動き、CSV や入力した内容をどこにも送信・保存しません）。このツールは AI エージェント（Claude）が作成し、人間のオーナーの承認を得て公開しています。国税庁や各社のサービスとは関係のない非公式のツールです。</p>
+  <div class="card" id="editionBox">
+    <h2>この版：<span id="editionName"></span></h2>
+    <table class="cmp">
+      <tr><th></th><th>無料版</th><th>有料版</th></tr>
+      <tr><td>1回の処理で作れる請求書</td><td>3枚まで</td><td>枚数の制限なし</td></tr>
+      <tr><td>請求書の透かし</td><td>「無料版」の透かしが入る</td><td>なし</td></tr>
+      <tr><td>計算と記載の内容</td><td colspan="2">同じ（税率ごとの合計と消費税額、端数処理の選択、登録番号の表示など）</td></tr>
+      <tr><td>読み込める CSV</td><td>このツールの形式</td><td>このツールの形式、Misoca・マネーフォワード クラウド請求書の CSV</td></tr>
+      <tr><td>価格</td><td>無料</td><td>1,980円（税込）</td></tr>
+    </table>
+    <p class="warn" id="freeNote">無料版の請求書には「無料版」の透かしが入ります。透かし入りの請求書を、そのまま取引先に送らないでください。</p>
+  </div>
+
+  <div class="card">
+    <h2>1. 発行者の情報</h2>
+    <div class="grid">
+      <div><label for="s-name">発行者名（屋号・会社名）</label><input id="s-name" type="text"></div>
+      <div><label for="s-reg">登録番号（T＋13桁）</label><input id="s-reg" type="text" placeholder="T1234567890123"><div id="regWarn" class="warn"></div>
+        <div class="hint">形（T＋13桁）だけを確かめます。番号が実在するか・登録が有効かは確かめません（外部に問い合わせないため）。</div></div>
+      <div><label for="s-addr">住所</label><input id="s-addr" type="text"></div>
+      <div><label for="s-tel">電話番号</label><input id="s-tel" type="text"></div>
+      <div><label for="s-email">メールアドレス</label><input id="s-email" type="text"></div>
+      <div><label for="s-bank">振込先</label><input id="s-bank" type="text"></div>
+      <div><label for="s-basis">単価の扱い</label><select id="s-basis"><option value="exclusive">税抜</option><option value="inclusive">税込</option></select></div>
+      <div><label for="s-round">消費税の端数処理（請求書ごと・税率ごとに1回）</label><select id="s-round"><option value="floor">切り捨て（既定）</option><option value="round">四捨五入</option><option value="ceil">切り上げ</option></select></div>
+    </div>
+    <p style="margin-top:10px"><button class="sub" id="saveSettings" type="button">設定をファイルに保存</button>
+      <label style="display:inline" class="hint">　設定ファイルを読み込む：<input id="loadSettings" type="file" accept=".json,application/json"></label></p>
+  </div>
+
+  <div class="card">
+    <h2>2. CSV を読み込む</h2>
+    <div class="grid">
+      <div><label for="csv">CSV ファイル</label><input id="csv" type="file" accept=".csv,text/csv"></div>
+      <div><label for="enc">文字コード</label><select id="enc"><option value="auto">自動（UTF-8 で読めなければ Shift_JIS）</option><option value="utf-8">UTF-8</option><option value="shift_jis">Shift_JIS</option></select></div>
+      <div><label for="preset">CSV の形式</label><select id="preset"><option value="auto">自動で判定</option><option value="standard">このツールの形式（1行1明細）</option><option value="misoca">Misoca（一括作成用の CSV）</option><option value="moneyforward">マネーフォワード クラウド請求書（取引の CSV）</option></select></div>
+      <div><label for="s-issue">発行日（CSV に発行日の列がない場合）</label><input id="s-issue" type="date"></div>
+      <div><label><input id="s-txIssue" type="checkbox"> 取引年月日の列がない場合、発行日を取引年月日とみなす</label>
+        <div class="hint">取引年月日（商品やサービスを提供した日）は、発行日とは別の記載事項です。CSV に「取引年月日」「取引日」「取引期間」（例：2027年1月分）の列があれば、それを使います。</div></div>
+    </div>
+    <ul id="notes" class="warn"></ul>
+    <p id="recipientWrap" hidden><label><input id="recipientOk" type="checkbox"> 宛名が取引先管理コードのままです。取引先名に置き換えたことを確認しました</label></p>
+    <p class="hint">Misoca は弥生株式会社の、マネーフォワード クラウドは株式会社マネーフォワードの商標または登録商標です。このツールは各社とは関係がなく、公式の連携機能ではありません。各社の CSV の形式が変わると、読み込めなくなる場合があります。</p>
+    <p class="hint">1行目は見出しにしてください。必要な列：取引先・発行日・品目・数量・単価・税率（10% か 8%）。取引年月日の列（取引日・取引期間）も入れてください。任意の列：請求番号・支払期限・備考。同じ請求番号の行（縦に並んだ明細）を1枚にまとめ、請求番号がなければ「取引先＋発行日」ごとに1枚にまとめます。freee 請求書の CSV の形式は未対応です（公開されている仕様を確認できていないため）。</p>
+    <div id="mapping" class="grid"></div>
+  </div>
+
+  <div class="card">
+    <h2>3. 確認して印刷</h2>
+    <div id="summary" class="hint"></div>
+    <ul id="errors" class="err"></ul>
+    <p><button id="print" type="button" disabled>請求書を印刷（PDF に保存）</button>
+      <span class="hint">印刷の画面で「PDF に保存」を選ぶと、請求書ごとにページが分かれた PDF になります。</span></p>
+  </div>
+  <p class="hint" id="proLink">有料版（1,980円・税込）：<a href="https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF" rel="noopener">販売ページ</a></p>
+  <p class="hint">サンプルの CSV（架空のデータ）：<a href="sample/sample-utf8.csv" download>UTF-8 版</a>、<a href="sample/sample-sjis.csv" download>Shift_JIS 版</a>。動作を確かめた環境は Windows 11 の Microsoft Edge です。</p>
+  <p class="hint"><a href="../">AI Venture Lab の無料ツール</a> ／ 外部への通信、アクセス解析、Cookie は使っていません。Claude は Anthropic 社の商標です。</p>
+</div>
+<div id="preview"></div>
+
+<script>
+// CSV 一括請求書メーカー（オフライン版）の中核の処理。ブラウザと Node の両方で使う（外部ライブラリ・外部への通信なし）
+// - CSV の読み込み（自前の実装。引用符・改行・BOM に対応）
+// - 列の対応づけと検証（行番号つきのエラー）
+// - 請求書ごとのまとめと、税率ごとの合計・消費税額（端数処理は利用者が選ぶ）
+// - 請求書の HTML（印刷用。値はすべてエスケープする）
+// 見出しや必須の項目は、制度の改正に備えて設定（labels・requiredItems）で差し替えられるようにしている
+(function (root) {
+  "use strict";
+
+  // ---------- 機能の切り替え ----------
+  // 無料版＝1回の処理で3枚まで・「無料版」の透かし・他社形式の読み込みなし。有料版＝枚数無制限・透かしなし・他社形式の読み込みあり。
+  // 計算と記載の内容は両方の版で同じ
+  const EDITIONS = {
+    free: { name: "free", label: "無料版", maxInvoices: 3, watermark: true, presets: false },
+  };
+
+  // ---------- 既定の設定 ----------
+  const DEFAULT_SETTINGS = {
+    issuer: { name: "", registrationNumber: "", address: "", tel: "", email: "", bank: "" },
+    documentTitle: "請求書",
+    priceBasis: "exclusive",       // exclusive：単価は税抜／inclusive：単価は税込
+    rounding: "floor",             // 消費税額の端数処理：floor 切り捨て（既定）／round 四捨五入／ceil 切り上げ。請求書ごと・税率ごとに1回だけ（明細ごとの端数処理はしない。国税庁 Q&A 問57）
+    defaultIssueDate: "",          // 発行日の列がない形式（マネーフォワード）で使う発行日
+    useIssueDateAsTransactionDate: false, // 取引年月日の列がないとき、発行日を取引年月日とみなすか（利用者が選ぶ。既定は「みなさない」）
+    reducedRateMark: "※",          // 軽減税率の対象品目に付ける印
+    labels: {                       // 見出しの文言（国税庁の原文の確認後に差し替えられる）
+      recipientSuffix: "御中", issueDate: "発行日", transactionDate: "取引年月日", transactionPeriod: "取引期間", invoiceNo: "請求番号", dueDate: "お支払期限",
+      item: "品目", qty: "数量", unitPrice: "単価", amount: "金額", rate: "税率",
+      subtotalByRate: "{rate}%対象", tax: "消費税", total: "ご請求金額", registration: "登録番号",
+      reducedNote: "※は軽減税率（8%）の対象品目です",
+      qualifiedLabel: "適格請求書",
+    },
+    // 印刷時に空欄なら警告する項目（インボイスの記載事項の候補。確認後に差し替える）
+    requiredItems: ["issuer.name", "issuer.registrationNumber", "invoice.transactionDate", "invoice.client"],
+  };
+
+  // CSV の列の候補（見出しの名前から自動で対応づける）
+  const FIELD_ALIASES = {
+    invoiceNo: ["請求番号", "請求書番号", "invoice", "invoice_no", "番号"],
+    client: ["取引先", "取引先名", "宛名", "顧客", "client", "customer"],
+    date: ["発行日", "請求日", "日付", "date"],
+    // 取引年月日（記載事項②）は発行日と別の列にする。日付のほか「2027年1月分」のような期間の書き方も受け付ける
+    transactionDate: ["取引年月日", "取引日", "取引期間", "納品日", "transaction_date"],
+    dueDate: ["支払期限", "お支払期限", "期限", "due", "due_date"],
+    item: ["品目", "品名", "内容", "摘要", "item", "description"],
+    qty: ["数量", "qty", "quantity"],
+    unitPrice: ["単価", "unit_price", "price"],
+    taxRate: ["税率", "tax_rate", "rate"],
+    note: ["備考", "note", "memo"],
+  };
+  const REQUIRED_FIELDS = ["client", "date", "item", "qty", "unitPrice", "taxRate"];
+
+  // ---------- CSV ----------
+  /** RFC 4180 に沿って CSV を読む。返り値：{ rows: string[][] (行ごと), lineNos: number[] (各行の開始行番号), error } */
+  function parseCsv(text) {
+    let s = String(text);
+    if (s.charCodeAt(0) === 0xfeff) s = s.slice(1); // BOM を除く
+    const rows = [], lineNos = [];
+    let row = [], field = "", inQuotes = false, line = 1, rowStart = 1, i = 0;
+    while (i < s.length) {
+      const c = s[i];
+      if (inQuotes) {
+        if (c === '"') {
+          if (s[i + 1] === '"') { field += '"'; i += 2; continue; }
+          inQuotes = false; i++; continue;
+        }
+        if (c === "\n") line++;
+        field += c; i++; continue;
+      }
+      if (c === '"') {
+        if (field !== "") return { rows, lineNos, error: `${line}行目：引用符（"）の位置が正しくありません` };
+        inQuotes = true; i++; continue;
+      }
+      if (c === ",") { row.push(field); field = ""; i++; continue; }
+      if (c === "\r" || c === "\n") {
+        row.push(field); field = "";
+        rows.push(row); lineNos.push(rowStart); row = [];
+        if (c === "\r" && s[i + 1] === "\n") i++;
+        i++; line++; rowStart = line; continue;
+      }
+      field += c; i++;
+    }
+    if (inQuotes) return { rows, lineNos, error: `${rowStart}行目から始まる引用符（"）が閉じられていません` };
+    if (field !== "" || row.length) { row.push(field); rows.push(row); lineNos.push(rowStart); }
+    return { rows, lineNos, error: null };
+  }
+
+  /** バイト列を文字列にする。encoding が auto なら、UTF-8 として正しく読めなければ Shift_JIS とみなす */
+  function decodeBytes(bytes, encoding = "auto") {
+    if (encoding === "utf-8" || encoding === "auto") {
+      try { return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes), encoding: "utf-8" }; }
+      catch (e) { if (encoding === "utf-8") throw new Error("UTF-8 として読めません。文字コードに Shift_JIS を選んでください"); }
+    }
+    return { text: new TextDecoder("shift_jis").decode(bytes), encoding: "shift_jis" };
+  }
+
+  /** 見出しの行から、列の対応づけを推測する（{ field: 列の番号 }） */
+  function guessMapping(header) {
+    const norm = (h) => String(h).trim().toLowerCase();
+    const map = {};
+    for (const [field, names] of Object.entries(FIELD_ALIASES)) {
+      const idx = header.findIndex((h) => names.some((n) => norm(h) === n.toLowerCase()));
+      if (idx >= 0) map[field] = idx;
+    }
+    return map;
+  }
+
+  // ---------- 他社の CSV 形式（プリセット） ----------
+  // 公開されている列の仕様の範囲で読み込む。freee 請求書の CSV 仕様は公式ページを取得できず（403）未確認のため、プリセットに入れていない
+  // Misoca：公式のテンプレート https://app.misoca.jp/misoca_upload_utf8.csv の見出し（2026-12-22 取得）。1行が1枚の請求書で、明細は「品目1〜20」の横並び。
+  //   取引先は「取引先管理コード」（Misoca に登録した取引先のコード）で、CSV に取引先名はない → 宛名にはコードがそのまま入るので、利用者に確認を促す
+  //   ヘルプ：https://support.yayoi-kk.co.jp/subcontents.html?page_id=22137
+  // マネーフォワード クラウド請求書：取引の CSV の項目（取引先名・取引先部門・品名・単価・数量・単位・詳細・消費税・源泉徴収対象）
+  //   https://biz.moneyforward.com/support/invoice/?p=37269（2026-10-28 更新の版を 2026-12-22 に確認）。発行日の列はないため、画面で入力した発行日を使う
+  const PRESETS = {
+    misoca: { label: "Misoca（一括作成用の CSV）", detect: (h) => h.includes("取引先管理コード") && h.includes("品目1") && h.includes("消費税率1") },
+    moneyforward: { label: "マネーフォワード クラウド請求書（取引の CSV）", detect: (h) => h.includes("取引先名") && h.includes("品名") && h.includes("消費税") && !h.includes("税率") },
+  };
+  const STD_HEADER = ["請求番号", "取引先", "発行日", "支払期限", "品目", "数量", "単価", "税率", "備考", "取引年月日"];
+
+  function detectPreset(header) {
+    const h = header.map((x) => String(x).trim());
+    for (const [k, p] of Object.entries(PRESETS)) if (p.detect(h)) return k;
+    return "standard";
+  }
+
+  /** プリセットの CSV を、標準の形（1行1明細、STD_HEADER）に変換する。standard ならそのまま返す */
+  function normalizeRows(rows, lineNos, preset, settings) {
+    if (preset === "standard" || !rows.length) return { rows, lineNos, notes: [], recipientIsCode: false };
+    const st = mergeSettings(settings);
+    const h = rows[0].map((x) => String(x).trim());
+    const col = (name) => h.indexOf(name);
+    const out = [STD_HEADER], nos = [lineNos[0]], notes = [];
+    // Misoca の形式では、宛名が取引先管理コードのまま印刷されないよう、利用者の確認を必須にする（printBlockers）
+    return { rows: out, lineNos: nos, notes, recipientIsCode: preset === "misoca" };
+  }
+
+  // ---------- 数値 ----------
+  // 「1,200」「￥1,200」「１２００」「10%」などを数にする。読めなければ NaN
+  function toNumber(v) {
+    let s = String(v == null ? "" : v).trim();
+    s = s.replace(/[０-９．，－]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xfee0));
+    s = s.replace(/[,，\s]|円|¥|￥/g, "");
+    if (!/^-?\d+(\.\d+)?$/.test(s)) return NaN;
+    return Number(s);
+  }
+  // 税率は 10% と 8%（軽減）だけを扱う（compliance の要件）。0%・非課税・免税・不課税・5% は対象外としてエラーにする
+  function parseTaxRate(v) {
+    const s = String(v == null ? "" : v).replace(/[％%]/g, "").replace(/軽減|軽/g, "").trim();
+    const n = toNumber(s);
+    return n === 10 || n === 8 ? n : NaN;
+  }
+  function roundBy(x, mode) {
+    const e = 1e-9; // 浮動小数点の誤差で端数が変わらないようにする
+    if (mode === "floor") return x >= 0 ? Math.floor(x + e) : -Math.floor(-x + e);
+    if (mode === "ceil") return x >= 0 ? Math.ceil(x - e) : -Math.ceil(-x - e);
+    return x >= 0 ? Math.round(x + e) : -Math.round(-x + e);
+  }
+
+  /** 日付を YYYY-MM-DD にそろえる。文字のまま並べると 2027-1-10 が 2027-1-5 より前になり、取引期間が逆になるため。日付でない書き方（2027年1月分 など）はそのまま返す */
+  function normalizeDate(v) {
+    const m = String(v).trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})$/);
+    return m ? `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}` : String(v).trim();
+  }
+
+  // ---------- 行の検証と請求書へのまとめ ----------
+  /**
+   * @returns {{ invoices: object[], errors: {line:number, message:string}[], skippedBlank: number, truncated: number }}
+   */
+  function buildInvoices(rows, lineNos, mapping, settings, edition) {
+    const st = mergeSettings(settings);
+    const ed = EDITIONS[edition] || EDITIONS.free;
+    const errors = [];
+    for (const f of REQUIRED_FIELDS) if (!(f in mapping)) errors.push({ line: 1, message: `列の対応づけ：「${FIELD_ALIASES[f][0]}」の列を選んでください` });
+    if (errors.length) return { invoices: [], errors, skippedBlank: 0, truncated: 0 };
+    const groups = new Map();
+    let skippedBlank = 0;
+    for (let r = 1; r < rows.length; r++) {
+      const row = rows[r], line = lineNos[r];
+      if (row.every((c) => String(c).trim() === "")) { skippedBlank++; continue; }
+      const get = (f) => (f in mapping ? String(row[mapping[f]] ?? "").trim() : "");
+      const qty = toNumber(get("qty")), price = toNumber(get("unitPrice")), rate = parseTaxRate(get("taxRate"));
+      const rowErr = [];
+      for (const f of ["client", "date", "item"]) if (!get(f)) rowErr.push(`${FIELD_ALIASES[f][0]}が空です`);
+      if (Number.isNaN(qty)) rowErr.push(`数量「${get("qty")}」が数ではありません`);
+      if (Number.isNaN(price)) rowErr.push(`単価「${get("unitPrice")}」が数ではありません`);
+      if (Number.isNaN(rate)) rowErr.push(`税率「${get("taxRate")}」は扱えません（10% と 8% だけに対応。非課税・免税・不課税などは対象外です）`);
+      // 明細の金額に1円未満が出る行は受け付けない（端数処理は消費税額の1回だけにし、明細では丸めないため）
+      if (!rowErr.length && Math.abs(qty * price - Math.round(qty * price)) > 1e-9) rowErr.push(`金額（${qty}×${price}）に1円未満の端数が出ます。数量か単価を調整してください`);
+      if (get("date") && !/^\d{4}[-/]\d{1,2}[-/]\d{1,2}$/.test(get("date"))) rowErr.push(`発行日「${get("date")}」は 2026-01-31 の形にしてください`);
+      if (rowErr.length) { errors.push({ line, message: rowErr.join("。") }); continue; }
+      // 請求番号の列があればそれで、なければ「取引先＋発行日」でまとめる
+      const key = get("invoiceNo") || `${get("client")}|${normalizeDate(get("date"))}`;
+      if (!groups.has(key)) groups.set(key, { invoiceNo: get("invoiceNo"), client: get("client"), date: normalizeDate(get("date")), dueDate: normalizeDate(get("dueDate")), note: get("note"), lines: [], firstLine: line });
+      const g = groups.get(key);
+      if (g.client !== get("client")) { errors.push({ line, message: `請求番号「${key}」に、別の取引先（${g.client} と ${get("client")}）が混ざっています` }); continue; }
+      g.lines.push({ item: get("item"), qty, unitPrice: price, rate, amount: Math.round(qty * price), line, transactionDate: normalizeDate(get("transactionDate")) });
+    }
+    let invoices = [];
+    for (const g of groups.values()) {
+      // 取引年月日が一部の行だけ空欄のまま、入力のある日付だけを印刷すると、記載事項が欠けたことに気づけないため、エラーにする
+      const noTxDate = g.lines.filter((l) => !l.transactionDate);
+      if (noTxDate.length && noTxDate.length < g.lines.length) { errors.push({ line: noTxDate[0].line, message: `請求「${g.invoiceNo || g.client}」に、取引年月日が空欄の行があります。すべての行に入れてください` }); continue; }
+      const inv = { ...g, ...computeTotals(g.lines, st), ...transactionDateOf(g, st) };
+      // 値引き（負の金額）は明細としては受け付けるが、税率ごとの合計が負になる請求書は作らない（返還インボイスは対象外）
+      const neg = inv.breakdown.filter((b) => (st.priceBasis === "inclusive" ? b.taxIncluded : b.taxExcluded) < 0);
+      if (neg.length) { errors.push({ line: g.firstLine, message: `請求「${g.invoiceNo || g.client}」の ${neg.map((b) => b.rate + "%").join("・")} の合計が負の値です（返品・返還の請求書には対応していません）` }); continue; }
+      invoices.push(inv);
+    }
+    const truncated = Math.max(0, invoices.length - ed.maxInvoices);
+    if (truncated) invoices = invoices.slice(0, ed.maxInvoices);
+    errors.sort((a, b) => a.line - b.line);
+    return { invoices, errors, skippedBlank, truncated };
+  }
+
+  /** 取引年月日（記載事項②）。明細の取引日が1つならその日、複数の日付なら「最初〜最後」の取引期間、期間の書き方ならそのまま。
+   *  列がない（すべて空）ときは、利用者が「発行日を取引年月日とみなす」を選んだ場合だけ発行日を使う。選んでいなければ空（印刷前の確認で止まる） */
+  function transactionDateOf(g, st) {
+    const vals = [...new Set(g.lines.map((l) => l.transactionDate).filter(Boolean))];
+    if (!vals.length) return st.useIssueDateAsTransactionDate ? { transactionDate: g.date, transactionDateIsPeriod: false, transactionDateFromIssue: true } : { transactionDate: "", transactionDateIsPeriod: false };
+    if (vals.length === 1) return { transactionDate: vals[0], transactionDateIsPeriod: !/^\d{4}-\d{1,2}-\d{1,2}$/.test(vals[0]) };
+    const dates = vals.filter((v) => /^\d{4}-\d{1,2}-\d{1,2}$/.test(v)).sort();
+    if (dates.length === vals.length) return { transactionDate: `${dates[0]}〜${dates[dates.length - 1]}`, transactionDateIsPeriod: true };
+    return { transactionDate: vals.join("、"), transactionDateIsPeriod: true };
+  }
+
+  /** 税率ごとの対価の合計と消費税額。端数処理は請求書ごと・税率ごとに1回 */
+  function computeTotals(lines, st) {
+    const byRate = {};
+    for (const l of lines) byRate[l.rate] = (byRate[l.rate] || 0) + l.amount;
+    const rates = Object.keys(byRate).map(Number).sort((a, b) => b - a);
+    const breakdown = rates.map((rate) => {
+      const base = byRate[rate];
+      const tax = st.priceBasis === "inclusive" ? roundBy((base * rate) / (100 + rate), st.rounding) : roundBy((base * rate) / 100, st.rounding);
+      // exclusive：base は税抜の合計／inclusive：base は税込の合計
+      return st.priceBasis === "inclusive"
+        ? { rate, taxIncluded: base, taxExcluded: base - tax, tax }
+        : { rate, taxExcluded: base, tax, taxIncluded: base + tax };
+    });
+    const total = breakdown.reduce((a, b) => a + b.taxIncluded, 0);
+    const taxTotal = breakdown.reduce((a, b) => a + b.tax, 0);
+    return { breakdown, total, taxTotal };
+  }
+
+  function mergeSettings(s) {
+    const d = JSON.parse(JSON.stringify(DEFAULT_SETTINGS));
+    if (!s) return d;
+    const m = { ...d, ...s, issuer: { ...d.issuer, ...(s.issuer || {}) }, labels: { ...d.labels, ...(s.labels || {}) }, requiredItems: s.requiredItems || d.requiredItems };
+    if (!["floor", "round", "ceil"].includes(m.rounding)) m.rounding = "floor";
+    return m;
+  }
+
+  // 登録番号の形式（T＋13桁）。中身が国税庁に登録されているかは確かめない
+  const isRegistrationNumber = (v) => /^T\d{13}$/.test(String(v || "").trim());
+
+  /** 適格請求書（インボイス）として表示してよいか。登録番号が T＋13桁の形のときだけ true（実在の確認はしない） */
+  const isQualified = (settings) => isRegistrationNumber(mergeSettings(settings).issuer.registrationNumber);
+
+  /** 印刷してよいか。止める理由の一覧を返す（空なら印刷してよい） */
+  // ctx.recipientIsCode：宛名が取引先管理コードの形式（Misoca）か。ctx.recipientConfirmed：利用者が置き換えを確認したか
+  // ctx.errorCount：エラーの行の数
+  function printBlockers(invoices, settings, ctx = {}) {
+    const st = mergeSettings(settings), out = [];
+    // エラーの行は請求書に入らないため、残ったまま印刷すると明細の抜けた（金額の少ない）請求書ができてしまう
+    if (ctx.errorCount) out.push(`エラーの行が ${ctx.errorCount} 件あります。エラーを直すまで印刷できません`);
+    if (ctx.recipientIsCode && !ctx.recipientConfirmed) out.push("宛名が取引先管理コードのままの可能性があります。取引先名に置き換えたことを確認し、チェックを入れてください");
+    if (/適格請求書/.test(st.documentTitle) && !isRegistrationNumber(st.issuer.registrationNumber)) out.push("題名に「適格請求書」とありますが、登録番号がない（または形が違う）ため印刷できません");
+    if (invoices.some((i) => !i.transactionDate)) out.push("取引年月日がありません。CSV に取引年月日（取引日・取引期間）の列を足すか、「発行日を取引年月日とみなす」を選んでください");
+    return out;
+  }
+
+  /** 印刷の前に、空欄の記載事項を挙げる */
+  function checkRequired(invoice, settings) {
+    const st = mergeSettings(settings);
+    const missing = [];
+    for (const k of st.requiredItems) {
+      const [obj, key] = k.split(".");
+      const v = obj === "issuer" ? st.issuer[key] : invoice[key];
+      if (!String(v || "").trim()) missing.push(k);
+    }
+    if (st.issuer.registrationNumber && !isRegistrationNumber(st.issuer.registrationNumber)) missing.push("issuer.registrationNumber（T＋13桁の形ではありません）");
+    return missing;
+  }
+
+  // ---------- 表示 ----------
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const yen = (n) => "¥" + Math.round(n).toLocaleString("ja-JP");
+  const fmtNum = (n) => (Number.isInteger(n) ? n.toLocaleString("ja-JP") : n.toLocaleString("ja-JP", { maximumFractionDigits: 4 }));
+
+  /** 請求書1枚の HTML（印刷用）。値はすべてエスケープする */
+  function renderInvoice(inv, settings, edition) {
+    const st = mergeSettings(settings), L = st.labels, ed = EDITIONS[edition] || EDITIONS.free;
+    const hasReduced = inv.lines.some((l) => l.rate === 8);
+    const rows = inv.lines.map((l) => `<tr><td>${esc(l.item)}${l.rate === 8 ? " " + esc(st.reducedRateMark) : ""}</td><td class="n">${fmtNum(l.qty)}</td><td class="n">${esc(fmtNum(l.unitPrice))}</td><td class="n">${yen(l.amount)}</td><td class="n">${l.rate}%</td></tr>`).join("");
+    const basisLabel = st.priceBasis === "inclusive" ? "（税込）" : "（税抜）";
+    const sums = inv.breakdown.map((b) => `<tr><td>${esc(L.subtotalByRate.replace("{rate}", b.rate))}${basisLabel}</td><td class="n">${yen(st.priceBasis === "inclusive" ? b.taxIncluded : b.taxExcluded)}</td><td>${esc(L.tax)}（${b.rate}%）</td><td class="n">${yen(b.tax)}</td></tr>`).join("");
+    return `<section class="invoice">
+${ed.watermark ? `<div class="wm">無料版</div>` : ""}
+<h1>${esc(st.documentTitle)}</h1>
+${isRegistrationNumber(st.issuer.registrationNumber) && st.issuer.name ? `<p class="qualified">${esc(L.qualifiedLabel)}</p>` : ""}
+<div class="head"><div class="to"><p class="client">${esc(inv.client)} ${esc(L.recipientSuffix)}</p>
+<p class="total">${esc(L.total)}：<strong>${yen(inv.total)}</strong>（${esc(L.tax)} ${yen(inv.taxTotal)}）</p>
+${inv.transactionDate ? `<p>${esc(inv.transactionDateIsPeriod ? L.transactionPeriod : L.transactionDate)}：${esc(inv.transactionDate)}</p>` : ""}
+${inv.dueDate ? `<p>${esc(L.dueDate)}：${esc(inv.dueDate)}</p>` : ""}</div>
+<div class="from"><p>${esc(L.issueDate)}：${esc(inv.date)}</p>${inv.invoiceNo ? `<p>${esc(L.invoiceNo)}：${esc(inv.invoiceNo)}</p>` : ""}
+<p class="issuer">${esc(st.issuer.name)}</p>${isRegistrationNumber(st.issuer.registrationNumber) ? `<p>${esc(L.registration)}：${esc(st.issuer.registrationNumber)}</p>` : ""}
+${st.issuer.address ? `<p>${esc(st.issuer.address)}</p>` : ""}${st.issuer.tel ? `<p>TEL ${esc(st.issuer.tel)}</p>` : ""}${st.issuer.email ? `<p>${esc(st.issuer.email)}</p>` : ""}</div></div>
+<table class="lines"><thead><tr><th>${esc(L.item)}</th><th>${esc(L.qty)}</th><th>${esc(L.unitPrice)}</th><th>${esc(L.amount)}</th><th>${esc(L.rate)}</th></tr></thead><tbody>${rows}</tbody></table>
+<table class="sums"><tbody>${sums}</tbody></table>
+${hasReduced ? `<p class="small">${esc(L.reducedNote)}</p>` : ""}
+${st.issuer.bank ? `<p class="small">お振込先：${esc(st.issuer.bank)}</p>` : ""}
+${inv.note ? `<p class="small">${esc(inv.note)}</p>` : ""}
+</section>`;
+  }
+
+  const api = { EDITIONS, DEFAULT_SETTINGS, FIELD_ALIASES, PRESETS, STD_HEADER, detectPreset, normalizeRows, isQualified, printBlockers, parseCsv, decodeBytes, guessMapping, toNumber, normalizeDate, parseTaxRate, roundBy, buildInvoices, computeTotals, mergeSettings, isRegistrationNumber, checkRequired, renderInvoice, esc };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.InvoiceCore = api;
+})(this);
+
+</script>
+<script>
+  // 版（無料版・有料版）は1か所で切り替える。配布用の HTML は build.py がこの値を書き換えて作る
+  const EDITION = "free";
+  const $ = (id) => document.getElementById(id);
+  let rows = [], lineNos = [], header = [], normRows = [], normLineNos = [], recipientIsCode = false;
+  // 他社の形式なら標準の形（1行1明細）に変換し、列の対応づけを作り直す
+  function normalize() {
+    let preset = $("preset").value === "auto" ? InvoiceCore.detectPreset(rows[0] || []) : $("preset").value;
+    const extra = [];
+    // 他社の形式の読み込みは有料版の機能
+    if (preset !== "standard" && !InvoiceCore.EDITIONS[EDITION].presets) { extra.push(`${InvoiceCore.PRESETS[preset].label}の読み込みは有料版の機能です。このツールの形式に直して読み込んでください。`); preset = "standard"; }
+    const n = InvoiceCore.normalizeRows(rows, lineNos, preset, readSettings());
+    n.notes = extra.concat(n.notes);
+    normRows = n.rows; normLineNos = n.lineNos; header = normRows[0] || [];
+    recipientIsCode = !!n.recipientIsCode; $("recipientWrap").hidden = !recipientIsCode; if (!recipientIsCode) $("recipientOk").checked = false;
+    const notes = $("notes"); notes.textContent = "";
+    if (preset !== "standard") { const li = document.createElement("li"); li.textContent = `${InvoiceCore.PRESETS[preset].label}として読み込みました`; notes.appendChild(li); }
+    for (const m of n.notes) { const li = document.createElement("li"); li.textContent = m; notes.appendChild(li); }
+    renderMapping(InvoiceCore.guessMapping(header));
+  }
+  const settingFields = { name: "s-name", registrationNumber: "s-reg", address: "s-addr", tel: "s-tel", email: "s-email", bank: "s-bank" };
+
+  // 空欄の項目を知らせるときの名前（checkRequired の返す値 → 画面の表示）
+  const itemNames = { "issuer.name": "発行者名", "issuer.registrationNumber": "登録番号", "invoice.transactionDate": "取引年月日", "invoice.client": "取引先" };
+
+  function readSettings() {
+    const issuer = {};
+    for (const [k, id] of Object.entries(settingFields)) issuer[k] = $(id).value.trim();
+    return { issuer, priceBasis: $("s-basis").value, rounding: $("s-round").value, defaultIssueDate: $("s-issue").value, useIssueDateAsTransactionDate: $("s-txIssue").checked };
+  }
+  function applySettings(s) {
+    const st = InvoiceCore.mergeSettings(s);
+    for (const [k, id] of Object.entries(settingFields)) $(id).value = st.issuer[k] || "";
+    $("s-basis").value = st.priceBasis; $("s-round").value = st.rounding; $("s-issue").value = st.defaultIssueDate || ""; $("s-txIssue").checked = !!st.useIssueDateAsTransactionDate;
+  }
+  function currentMapping() {
+    const m = {};
+    for (const sel of document.querySelectorAll("#mapping select")) if (sel.value !== "") m[sel.dataset.field] = Number(sel.value);
+    return m;
+  }
+  function renderMapping(guess) {
+    const box = $("mapping"); box.textContent = "";
+    for (const [field, names] of Object.entries(InvoiceCore.FIELD_ALIASES)) {
+      const wrap = document.createElement("div");
+      const lb = document.createElement("label"); lb.textContent = `「${names[0]}」の列`;
+      const sel = document.createElement("select"); sel.dataset.field = field;
+      sel.add(new Option("（使わない）", ""));
+      header.forEach((h, i) => sel.add(new Option(`${i + 1}: ${h}`, String(i))));
+      if (field in guess) sel.value = String(guess[field]);
+      sel.addEventListener("change", update);
+      wrap.append(lb, sel); box.appendChild(wrap);
+    }
+  }
+  function update() {
+    const s = readSettings();
+    $("regWarn").textContent = !s.issuer.registrationNumber ? "登録番号がないため、この請求書は適格請求書（インボイス）になりません（題名は「請求書」のままです）"
+      : !InvoiceCore.isRegistrationNumber(s.issuer.registrationNumber) ? "T と13桁の数字の形ではありません。この形でない間は、適格請求書の表示をしません" : "";
+    const errs = $("errors"); errs.textContent = ""; $("preview").textContent = "";
+    if (!rows.length) { $("print").disabled = true; return; }
+    const r = InvoiceCore.buildInvoices(normRows, normLineNos, currentMapping(), s, EDITION);
+    for (const e of r.errors.slice(0, 50)) { const li = document.createElement("li"); li.textContent = `${e.line}行目：${e.message}`; errs.appendChild(li); }
+    if (r.errors.length > 50) { const li = document.createElement("li"); li.textContent = `ほか ${r.errors.length - 50} 件`; errs.appendChild(li); }
+    const warn = new Set();
+    for (const inv of r.invoices) InvoiceCore.checkRequired(inv, s).forEach((m) => warn.add(itemNames[m] || itemNames["issuer.registrationNumber"]));
+    $("summary").textContent = `請求書 ${r.invoices.length} 枚（エラーの行 ${r.errors.length}、空行 ${r.skippedBlank}）` +
+      (r.truncated ? `。無料版のため、最初の ${InvoiceCore.EDITIONS[EDITION].maxInvoices} 枚だけを表示しています（残り ${r.truncated} 枚）` : "") +
+      (warn.size ? `。空欄の項目があります：${[...warn].join("、")}` : "");
+    // 請求書の HTML は core.js の renderInvoice が作り、値はすべてエスケープ済み
+    $("preview").innerHTML = r.invoices.map((inv) => InvoiceCore.renderInvoice(inv, s, EDITION)).join("");
+    // 印刷を止める条件（エラーの行、題名と登録番号の食い違い、取引年月日がない、宛名の確認がない）
+    const blockers = InvoiceCore.printBlockers(r.invoices, s, { errorCount: r.errors.length, recipientIsCode, recipientConfirmed: $("recipientOk").checked });
+    for (const b of blockers) { const li = document.createElement("li"); li.textContent = b; errs.appendChild(li); }
+    $("print").disabled = r.invoices.length === 0 || blockers.length > 0;
+  }
+  // 読み込みに失敗したとき：前の CSV の請求書を残さず、印刷もできない状態に戻す
+  function showLoadError(message) {
+    rows = []; update();
+    $("summary").textContent = "";
+    const li = document.createElement("li"); li.textContent = message; $("errors").appendChild(li);
+  }
+  $("csv").addEventListener("change", async () => {
+    const f = $("csv").files[0]; if (!f) return;
+    $("recipientOk").checked = false; // 前の CSV で付けた宛名の確認を、次の CSV に引き継がない
+    try {
+      const { text, encoding } = InvoiceCore.decodeBytes(new Uint8Array(await f.arrayBuffer()), $("enc").value);
+      const p = InvoiceCore.parseCsv(text);
+      if (p.error) { showLoadError(p.error); return; }
+      rows = p.rows; lineNos = p.lineNos;
+      normalize();
+      $("enc").title = `読み込んだ文字コード：${encoding}`;
+      update();
+    } catch (e) { showLoadError(e.message); }
+  });
+  $("enc").addEventListener("change", () => { if ($("csv").files[0]) $("csv").dispatchEvent(new Event("change")); });
+  Object.values(settingFields).concat(["s-basis", "s-round"]).forEach((id) => $(id).addEventListener("input", update));
+  $("preset").addEventListener("change", () => { if (rows.length) { normalize(); update(); } });
+  $("s-issue").addEventListener("input", () => { if (rows.length) { normalize(); update(); } });
+  $("s-txIssue").addEventListener("change", update);
+  $("recipientOk").addEventListener("change", update);
+  // 版の表示：無料版では他社形式の選択肢を出さない
+  $("editionName").textContent = InvoiceCore.EDITIONS[EDITION].label;
+  if (!InvoiceCore.EDITIONS[EDITION].presets) for (const o of [...$("preset").options]) if (o.value === "misoca" || o.value === "moneyforward") o.remove();
+  if (EDITION !== "free") { $("freeNote").hidden = true; $("proLink").hidden = true; }
+  $("print").addEventListener("click", () => window.print());
+  // 設定の保存と読み込み（ファイルで行う。ブラウザの保存領域やサーバーには置かない）
+  $("saveSettings").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(readSettings(), null, 2)], { type: "application/json" }));
+    a.download = "invoice-settings.json"; a.click(); URL.revokeObjectURL(a.href);
+  });
+  $("loadSettings").addEventListener("change", async () => {
+    const f = $("loadSettings").files[0]; if (!f) return;
+    try {
+      applySettings(JSON.parse(await f.text()));
+      // 他社の形式だけ、読み込んだ発行日で作り直す。標準の形式では、手で直した列の対応づけを残す
+      if (rows.length && normRows !== rows) normalize();
+      update();
+    } catch (e) { alert("設定ファイルを読み込めませんでした"); }
+  });
+  applySettings(null);
+  update();   // 開いた直後から、登録番号の警告と印刷ボタンの状態を正しく出す
+</script>
+</body>
+</html>
