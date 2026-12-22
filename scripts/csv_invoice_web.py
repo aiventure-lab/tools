@@ -1,0 +1,111 @@
+# 公開サイト用の CSV 一括請求書メーカー（無料版）に、サイトだけの表示を足す
+# - 初めての人がサンプルで1分以内に試せる導線（ボタン1つ、サンプル CSV のダウンロード）
+# - 検索向けの title と h1、スマートフォンの表示、有料版の案内（ページ下の1か所）
+# 元の index.html は products/tools-a1-invoice/build.py --web が作る。build.py の元（tools-a1-invoice/index.html）を
+# 直さずにここで足すのは、元を直すと販売中の有料版の zip の中身まで変わり、販売中のファイルとの照合ができなくなるため。
+# 実行の順：build.py --web --pro-url <URL> → python scripts/csv_invoice_web.py → python scripts/seo_meta.py → node tests/run-tests.js
+# 何度実行しても同じ結果になる（適用済みの置き換えは飛ばす）。目印が見つからないときは中止する（元の文面が変わったら気づけるように）
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PAGE = ROOT / "csv-invoice" / "index.html"
+SAMPLE = ROOT / "csv-invoice" / "sample" / "sample-utf8.csv"
+PRO_URL = "https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF"
+
+
+def fail(msg):
+    raise SystemExit(f"中止：{msg}")
+
+
+def patches(sample_text):
+    # サンプルは同じフォルダの sample-utf8.csv と同じ中身を埋め込む（ファイルの取得で外部と通信しない。テストでも一致を確かめる）
+    sample_js = json.dumps(sample_text, ensure_ascii=False).replace("</", "<\\/")
+    return [
+        # 1. 検索向けの title（狙う語：請求書 一括作成／請求書 CSV 一括。「インボイス対応」は compliance の確認前なので使わない）
+        ("<title>CSV 一括請求書メーカー（オフライン版）</title>",
+         "<title>CSV から請求書を一括作成・PDF に保存｜CSV 一括請求書メーカー（無料版・登録不要）</title>"),
+        # 2. スマートフォン：入力欄を1列に。A4 の請求書の見本は、画面からはみ出さないよう横にスクロールさせる
+        ("  @page { size: A4; margin: 10mm; }\n",
+         "  .lead { font-size: .95rem; margin: 4px 0 10px; }\n"
+         "  .try { border-color: #2563eb; }\n"
+         "  .steps { margin: 6px 0 10px; padding-left: 1.4em; font-size: .9rem; }\n"
+         "  .steps li { margin: 2px 0; }\n"
+         "  @media screen and (max-width: 640px) {\n"
+         "    .app { padding: 10px; }\n"
+         "    .grid { grid-template-columns: 1fr; }\n"
+         "    table.cmp { font-size: .8rem; }\n"
+         "    #preview { overflow-x: auto; }\n"
+         "  }\n"
+         "  @page { size: A4; margin: 10mm; }\n"),
+        # 3. h1 と、何ができるかの1文
+        ('  <h1 style="font-size:1.3rem">CSV 一括請求書メーカー（オフライン版）</h1>\n',
+         '  <h1 style="font-size:1.3rem">CSV 一括請求書メーカー（無料版）：CSV から請求書をまとめて作成</h1>\n'
+         '  <p class="lead">取引先ごとの明細を並べた CSV を読み込むと、請求書をまとめて作り、ブラウザの印刷で1つの PDF に保存できます（請求書ごとにページが分かれます）。登録は不要で、無料版は1回に3枚までです。</p>\n'),
+        # 4. サンプルで試す導線（比較表のすぐ下、入力欄の前）
+        ('  </div>\n\n  <div class="card">\n    <h2>1. 発行者の情報</h2>\n',
+         '  </div>\n\n'
+         '  <div class="card try" id="tryBox">\n'
+         '    <h2>まずはサンプルで試す</h2>\n'
+         '    <ol class="steps">\n'
+         '      <li>「サンプルの CSV で試す」を押します（架空の取引先3社の明細を読み込みます）。</li>\n'
+         '      <li>このページの下に請求書の見本が出ます。発行者名などは「1. 発行者の情報」で書き換えられます。</li>\n'
+         '      <li>「請求書を印刷（PDF に保存）」を押し、印刷の画面で「PDF に保存」を選びます。</li>\n'
+         '    </ol>\n'
+         '    <p><button id="trySample" type="button">サンプルの CSV で試す</button>\n'
+         '      <span class="hint">　サンプルの CSV（架空のデータ）をダウンロード：<a href="sample/sample-utf8.csv" download>UTF-8 版</a>、<a href="sample/sample-sjis.csv" download>Shift_JIS 版</a></span></p>\n'
+         '    <p class="hint">自分の CSV は「2. CSV を読み込む」で選びます。サンプルと同じ見出し（請求番号・取引先・発行日・支払期限・品目・数量・単価・税率・備考・取引年月日）にすると、列の対応づけが自動で選ばれます。</p>\n'
+         '  </div>\n\n'
+         '  <div class="card">\n    <h2>1. 発行者の情報</h2>\n'),
+        # 5. 3枚を超えたときの表示から、ページ下の有料版の案内へ（購入のリンクは下の1か所だけ）
+        ("（残り ${r.truncated} 枚）`",
+         "（残り ${r.truncated} 枚。有料版には枚数の制限がありません。案内はページの下にあります）`"),
+        # 6. 有料版の案内（ページの下に1か所。誇張しない：試した枚数は「読み込みと作成の処理」に限る。価格は円だけ）
+        (f'  <p class="hint" id="proLink">有料版（1,980円・税込）：<a href="{PRO_URL}" rel="noopener">販売ページ</a></p>\n',
+         '  <div class="card" id="proLink">\n'
+         '    <h2>有料版について（1,980円・税込）</h2>\n'
+         '    <p class="hint">有料版は、1回に作れる請求書の枚数に制限がなく、透かしが入りません。このツールの形式に加えて、Misoca・マネーフォワード クラウド請求書の CSV も読み込めます。計算と記載の内容は無料版と同じです。</p>\n'
+         '    <p class="hint">有料版は HTML ファイル1つ（サンプル CSV と説明書つき）で、お使いの PC に保存してブラウザで開きます。当社の環境（Windows 11 の Microsoft Edge）では、請求書1,000枚分（1枚に明細1行）の CSV の読み込みと作成の処理を確かめています。PDF に保存するときの時間は、お使いの PC とブラウザによって変わります。</p>\n'
+         f'    <p><a href="{PRO_URL}" rel="noopener">有料版の販売ページを開く</a></p>\n'
+         '  </div>\n'),
+        # 7. サンプルのダウンロードは上に移したので、下には動作環境だけを残す
+        ('  <p class="hint">サンプルの CSV（架空のデータ）：<a href="sample/sample-utf8.csv" download>UTF-8 版</a>、'
+         '<a href="sample/sample-sjis.csv" download>Shift_JIS 版</a>。動作を確かめた環境は Windows 11 の Microsoft Edge です。</p>\n',
+         '  <p class="hint">動作を確かめた環境は Windows 11 の Microsoft Edge です。スマートフォンでは画面の幅に合わせて表示しますが、印刷（PDF に保存）は確かめていません。</p>\n'),
+        # 8. サンプルで試すボタンの処理
+        ('  $("print").addEventListener("click", () => window.print());\n',
+         '  // サンプルで試す：同梱のサンプル CSV（架空のデータ）を、ファイルを選ばずに読み込む。中身は埋め込みで、外部とは通信しない\n'
+         f'  const SAMPLE_CSV = {sample_js};\n'
+         '  $("trySample").addEventListener("click", () => {\n'
+         '    $("csv").value = ""; $("recipientOk").checked = false;\n'
+         '    // 発行者名が空のときだけ、架空の名前を入れる（見本の請求書を完成した形で見せるため。入力済みの値は消さない）\n'
+         '    if (!$("s-name").value.trim()) $("s-name").value = "サンプル発行者（架空）";\n'
+         '    const p = InvoiceCore.parseCsv(SAMPLE_CSV);\n'
+         '    if (p.error) { showLoadError(p.error); return; }\n'
+         '    rows = p.rows; lineNos = p.lineNos;\n'
+         '    normalize(); update();\n'
+         '    $("summary").scrollIntoView({ block: "center" });\n'
+         '  });\n'
+         '  $("print").addEventListener("click", () => window.print());\n'),
+    ]
+
+
+def apply(page, sample_text):
+    for old, new in patches(sample_text):
+        # 新しい文面の中に元の目印を含む置き換えがあるため、先に「適用済みか」を確かめる
+        if page.count(new) == 1:
+            continue  # 適用済み
+        if page.count(old) != 1:
+            fail(f"置き換えの目印が1か所ではありません：{old[:40]!r}")
+        page = page.replace(old, new)
+    return page
+
+
+if __name__ == "__main__":
+    sample_text = SAMPLE.read_text(encoding="utf-8").replace("\r\n", "\n")
+    before = PAGE.read_text(encoding="utf-8")
+    after = apply(before, sample_text)
+    PAGE.write_text(after, encoding="utf-8", newline="\n")
+    print("ok（変更なし）" if after == before else "ok")
+    sys.exit(0)

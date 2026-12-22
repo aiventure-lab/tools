@@ -137,5 +137,75 @@ check("csv-invoice：外部のファイルを読み込まない", /<script[^>]+s
 check("csv-invoice：税務の助言をしない旨の表示", inv.includes("税務の判断や助言は行いません"), true);
 check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sjis.csv"].every((f) => fs.existsSync(path.join(root, "csv-invoice/sample", f))), true);
 
+// 11. csv-invoice の集客と購入への導線（scripts/csv_invoice_web.py が足す部分）
+{
+  const PRO_URL = "https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF";
+  const title = (inv.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
+  const h1 = (inv.match(/<h1[^>]*>([^<]*)<\/h1>/) || [])[1] || "";
+  check("csv-invoice：title に狙う語（請求書・一括作成・CSV）", ["請求書", "一括作成", "CSV"].every((w) => title.includes(w)), true);
+  check("csv-invoice：h1 に「請求書」と「CSV」", h1.includes("請求書") && h1.includes("CSV"), true);
+  // 表示の条件（a1-gtm.md 3.1）：日本語のページには円だけを書き、ドルを並べない
+  const visible = inv.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
+  check("csv-invoice：価格は 1,980円（税込）", visible.includes("1,980円（税込）") || visible.includes("1,980円・税込"), true);
+  check("csv-invoice：ドルの表示がない", /USD|ドル|\$\s?\d/.test(visible), false);
+  // 誤認させない表示：期限のある体験版のように書かない、未検証の「無制限」を書かない、確認前の「インボイス対応」を使わない
+  check("csv-invoice：誤認のおそれのある言葉がない", /体験版|お試し期間|無制限|インボイス対応|今だけ|期間限定/.test(visible), false);
+  check("csv-invoice：取引先ごとに PDF を分ける機能を書いていない", /取引先ごとに(別の)?\s?PDF/.test(visible), false);
+  // 購入のリンクはページの下の1か所だけ（ツールが主で案内が従）
+  check("csv-invoice：購入のリンクは1か所", inv.split(PRO_URL).length - 1, 1);
+  const proAt = inv.indexOf('id="proLink"'), printAt = inv.indexOf('id="print"');
+  check("csv-invoice：購入の案内は操作欄より下", proAt > printAt && printAt > 0 && inv.indexOf(PRO_URL) > proAt, true);
+  check("csv-invoice：無料版と有料版の比較表が上にある", inv.indexOf('class="cmp"') > 0 && inv.indexOf('class="cmp"') < inv.indexOf('id="tryBox"'), true);
+  // 外部への通信なし：外に向くリンク・読み込みは、canonical・OGP（自サイト）と販売ページだけ
+  const ext = [...inv.matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && u !== PRO_URL);
+  check("csv-invoice：自サイトと販売ページ以外の外部 URL がない", ext.join(" "), "");
+  check("csv-invoice：Cookie・保存領域を使わない", /document\.cookie|localStorage|sessionStorage|indexedDB/.test(inv), false);
+  // スマートフォン：幅の狭い画面で入力欄を1列にし、請求書の見本を横スクロールにする
+  check("csv-invoice：viewport の指定", inv.includes('<meta name="viewport" content="width=device-width, initial-scale=1">'), true);
+  check("csv-invoice：狭い画面の表示の指定", /@media screen and \(max-width: 640px\)[\s\S]*?\.grid \{ grid-template-columns: 1fr; \}[\s\S]*?#preview \{ overflow-x: auto; \}/.test(inv), true);
+
+  // サンプルで試す：ボタンとダウンロードのリンクがあり、埋め込んだサンプルがファイルと同じ中身であること
+  check("csv-invoice：サンプルで試すボタン", inv.includes('<button id="trySample" type="button">'), true);
+  check("csv-invoice：サンプル CSV のダウンロードが試す欄にある", /id="tryBox"[\s\S]*?href="sample\/sample-utf8\.csv" download[\s\S]*?href="sample\/sample-sjis\.csv" download[\s\S]*?<h2>1\. 発行者の情報/.test(inv), true);
+  const sm = inv.match(/const SAMPLE_CSV = (".*");\n/);
+  const sampleText = sm ? JSON.parse(sm[1]) : "";
+  const sampleFile = fs.readFileSync(path.join(root, "csv-invoice/sample/sample-utf8.csv"), "utf8").replace(/\r\n/g, "\n");
+  check("csv-invoice：埋め込みのサンプルがファイルと同じ", sampleText === sampleFile && sampleText.length > 0, true);
+  check("csv-invoice：Shift_JIS 版のサンプルも同じ行数", require("util").TextDecoder ? new (require("util").TextDecoder)("shift_jis").decode(fs.readFileSync(path.join(root, "csv-invoice/sample/sample-sjis.csv"))).replace(/\r\n/g, "\n").trim().split("\n").length : -1, sampleFile.trim().split("\n").length);
+
+  // ページに埋め込まれた中核の処理を取り出して、サンプルで実際に請求書ができることを確かめる
+  const coreSrc = (inv.match(/<script>\n(\/\/ CSV 一括請求書メーカー[\s\S]*?)<\/script>/) || [])[1] || "";
+  const mod = { exports: {} };
+  new Function("module", coreSrc)(mod);
+  const C = mod.exports;
+  check("csv-invoice：中核の処理を読み込める", typeof C.buildInvoices, "function");
+  const settings = { issuer: { name: "サンプル発行者（架空）" } };
+  const runCsv = (text) => {
+    const p = C.parseCsv(text);
+    const n = C.normalizeRows(p.rows, p.lineNos, "standard", settings);
+    const b = C.buildInvoices(n.rows, n.lineNos, C.guessMapping(n.rows[0]), settings, "free");
+    return { ...b, blockers: C.printBlockers(b.invoices, settings, { errorCount: b.errors.length }) };
+  };
+  // 正常系：サンプルだけで、3枚・エラーなし・印刷を止める理由なし（初めての人がそのまま PDF にできる）
+  // 埋め込みがない（古いページ）ときも落ちずに NG を出せるよう、ファイルの中身で処理を確かめる（一致は上で確かめている）
+  const sampleForRun = sampleText || sampleFile;
+  const ok = runCsv(sampleForRun);
+  check("サンプル：請求書3枚", ok.invoices.length, 3);
+  check("サンプル：エラー0件", ok.errors.length, 0);
+  check("サンプル：3枚の上限で切れていない", ok.truncated, 0);
+  check("サンプル：印刷を止める理由がない", ok.blockers.length, 0);
+  check("サンプル：INV-0001 の合計（30,000＋税10%、1,080＋税8%）", ok.invoices[0].total, 30000 + 3000 + 1080 + 86);
+  check("サンプル：無料版の透かしが入る", C.renderInvoice(ok.invoices[0], settings, "free").includes('<div class="wm">無料版</div>'), true);
+  // 異常系：4枚目があると、無料版は3枚で止まり、残りの枚数を知らせる
+  const four = runCsv(sampleForRun + "INV-0004,追加の取引先（架空）,2027-01-31,2027-02-28,保守,1,1000,10,,2027-01-31\n");
+  check("4枚の CSV：無料版は3枚まで", four.invoices.length, 3);
+  check("4枚の CSV：残り1枚", four.truncated, 1);
+  check("上限を超えたときの表示から有料版の案内へ", inv.includes("（残り ${r.truncated} 枚。有料版には枚数の制限がありません。案内はページの下にあります）"), true);
+  // 異常系：数でない単価の行があると、行番号つきのエラーになり、印刷できない
+  const bad = runCsv(sampleForRun + "INV-0009,誤りのある取引先（架空）,2027-01-31,2027-02-28,保守,1,千円,10,,2027-01-31\n");
+  check("誤りのある CSV：エラー1件（7行目）", bad.errors.length === 1 && bad.errors[0].line === 7, true);
+  check("誤りのある CSV：印刷を止める", bad.blockers.length > 0, true);
+}
+
 console.log(fail ? `\n失敗 ${fail} 件` : "\nすべて成功");
 process.exit(fail ? 1 : 0);
