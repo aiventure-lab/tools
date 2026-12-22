@@ -116,6 +116,19 @@ for (const pg of pages) {
   check(`${name}：相対リンクの行き先がある`, rel.every((r) => fs.existsSync(path.join(root, pg, r, r.endsWith("/") ? "index.html" : ""))), true);
 }
 
+// 8. 検索エンジンの所有権の確認用タグ（承認012②）：トップページだけ・決まった名前だけ・値は英数字と _- だけ
+for (const pg of pages) {
+  const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
+  const name = pg || "トップ";
+  const tags = [...h.matchAll(/<meta name="(google-site-verification|msvalidate\.01)" content="([^"]*)">/g)];
+  if (pg !== "") {
+    check(`${name}：確認用タグはトップページ以外に置かない`, tags.length, 0);
+  } else {
+    check("トップ：確認用タグの値の形式", tags.every((m) => /^[A-Za-z0-9_\-]{10,100}$/.test(m[2])), true);
+    check("トップ：確認用タグは名前ごとに1つまで", new Set(tags.map((m) => m[1])).size, tags.length);
+  }
+}
+
 // 9. note 記事へのリンク：有料記事には「有料」と明記し、各ツールに無料で読める記事か有料の表示があること
 const PAID = ["nc194141997a1", "n3329f17c8cf4", "n3385179b8cf4", "n0f921917ffb4", "n1b9b9bd1fae9"];
 for (const pg of ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/"]) {
@@ -147,7 +160,7 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("csv-invoice：h1 に「請求書」と「CSV」", h1.includes("請求書") && h1.includes("CSV"), true);
   // 表示の条件（a1-gtm.md 3.1）：日本語のページには円だけを書き、ドルを並べない
   const visible = inv.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<style[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " ");
-  check("csv-invoice：価格は 1,980円（税込）", visible.includes("1,980円（税込）") || visible.includes("1,980円・税込"), true);
+  check("csv-invoice：価格は 1,980円（税込を付けない）", visible.includes("1,980円") && !visible.includes("1,980円（税込）") && !visible.includes("1,980円・税込"), true);
   check("csv-invoice：ドルの表示がない", /USD|ドル|\$\s?\d/.test(visible), false);
   // 誤認させない表示：期限のある体験版のように書かない、未検証の「無制限」を書かない、確認前の「インボイス対応」を使わない
   check("csv-invoice：誤認のおそれのある言葉がない", /体験版|お試し期間|無制限|インボイス対応|今だけ|期間限定/.test(visible), false);

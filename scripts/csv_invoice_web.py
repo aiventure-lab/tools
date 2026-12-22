@@ -64,7 +64,7 @@ def patches(sample_text):
         # 6. 有料版の案内（ページの下に1か所。誇張しない：試した枚数は「読み込みと作成の処理」に限る。価格は円だけ）
         (f'  <p class="hint" id="proLink">有料版（1,980円・税込）：<a href="{PRO_URL}" rel="noopener">販売ページ</a></p>\n',
          '  <div class="card" id="proLink">\n'
-         '    <h2>有料版について（1,980円・税込）</h2>\n'
+         '    <h2>有料版について（1,980円）</h2>\n'
          '    <p class="hint">有料版は、1回に作れる請求書の枚数に制限がなく、透かしが入りません。このツールの形式に加えて、Misoca・マネーフォワード クラウド請求書の CSV も読み込めます。計算と記載の内容は無料版と同じです。</p>\n'
          '    <p class="hint">有料版は HTML ファイル1つ（サンプル CSV と説明書つき）で、お使いの PC に保存してブラウザで開きます。請求書1,000枚分（1枚に明細1行）の CSV の読み込みと作成の処理は、当社の自動テストで確かめています（ブラウザでの1,000枚分の印刷・PDF への保存は確かめていません）。PDF に保存するときの時間は、お使いの PC とブラウザによって変わります。</p>\n'
          f'    <p><a href="{PRO_URL}" rel="noopener">有料版の販売ページを開く</a></p>\n'
@@ -88,6 +88,9 @@ def patches(sample_text):
          '    $("summary").scrollIntoView({ block: "center" });\n'
          '  });\n'
          '  $("print").addEventListener("click", () => window.print());\n'),
+        # 10. 比較表の価格から「（税込）」を外す。当社は免税事業者のため価格は「1,980円」に統一する（approvals/011 8章、2026-12-22）
+        # 元の build.py の出力は有料版 zip と共通なので、ここで置き換える
+        ("<td>1,980円（税込）</td>", "<td>1,980円</td>"),
         # 9. サンプルで入れた架空の発行者名を、自分の CSV を読み込んだときに消す（架空の名前のまま本物の請求書を作らないため）
         ('  $("csv").addEventListener("change", async () => {\n',
          '  $("csv").addEventListener("change", async () => {\n'

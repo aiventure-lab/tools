@@ -39,6 +39,16 @@ NAMES = {
     "note-header/": "note 向け見出し画像メーカー",
 }
 
+# 検索エンジンの所有権の確認用 meta タグ（承認012②）。トップページだけに出す。
+# 空のときは何も出さない。値はオーナーが Search Console / Bing の画面からコピーした content の文字列だけを入れる。
+# Google はタグが消えると確認が外れるため、<head> を作り直すこのスクリプトで出し続ける（approvals/012 2章の条件3）。
+# 解析タグ・外部スクリプトはここに入れない（承認006 の「重要」に当たる）。
+VERIFY = {
+    "google-site-verification": "Kje_CtOLRQv9lA-dMvAWaYEiHSN8fl_2ReioQ8tHZsE",
+    "msvalidate.01": "",
+}
+VERIFY_VALUE = re.compile(r"^[A-Za-z0-9_\-]{10,100}$")
+
 START, END = "<!-- seo:start -->", "<!-- seo:end -->"
 RSTART, REND = "<!-- related:start -->", "<!-- related:end -->"
 
@@ -60,8 +70,16 @@ def head_block(path, p):
         '<meta property="og:image:width" content="1200">',
         '<meta property="og:image:height" content="630">',
         '<meta name="twitter:card" content="summary_large_image">',
-        END,
     ]
+    if path == "":
+        for name, value in VERIFY.items():
+            if not value:
+                continue
+            # 想定外の文字（引用符・山かっこなど）が入ったら止める。タグ以外の文字列を HTML に混ぜないため
+            if not VERIFY_VALUE.match(value):
+                raise SystemExit(f"確認用タグの値の形式が想定外です: {name}")
+            lines.append(f'<meta name="{name}" content="{value}">')
+    lines.append(END)
     return "\n".join(lines)
 
 
