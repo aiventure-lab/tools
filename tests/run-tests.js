@@ -175,7 +175,7 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   const buyHrefs = [...inv.matchAll(/<a class="buy[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
   check("csv-invoice：購入ボタンの行き先は BOOTH と Polar（UTM なし）だけ", buyHrefs.length === 6 && buyHrefs.every((h, i) => h === (i % 2 ? POLAR_BUY : PRO_URL)), true);
   // 返金の文は compliance の確定文（2026-12-23）と一字も違わないこと
-  check("csv-invoice：返金の方針（compliance の確定文）", inv.includes('<p class="hint">返金：デジタル商品のため、お客様のご都合による返品・返金は原則としてお受けしていません。ファイルが開けない、計算が説明と違うなどの不具合がある場合は、購入したサービスの問い合わせ先（BOOTH はメッセージ機能、Polar はストアページに記載のメールアドレス）からご連絡ください。確認のうえ、修正版をお渡しするか、返金で対応します。決済に関する手続きは、各販売サービスの規約に従います。この記載は、法令上のお客様の権利を制限するものではありません。</p>'), true);
+  check("csv-invoice：返金の方針（compliance の確定文）", inv.includes('<p class="hint">返金：デジタル商品のため、お客様のご都合による返品・返金は原則としてお受けしていません。ファイルが開けない、計算が説明と違うなどの不具合がある場合は、購入したサービスの問い合わせ先（BOOTH はメッセージ機能、Polar は購入時に Polar から届く注文確認メールへの返信）からご連絡ください。確認のうえ、修正版をお渡しするか、返金で対応します。決済に関する手続きは、各販売サービスの規約に従います。この記載は、法令上のお客様の権利を制限するものではありません。</p>'), true);
   // 窓の杜の掲載実績：compliance 確認済みの確定文（listing-madonomori.md ①）を一字も変えずに、フッターの前に1行。記事へのリンクは1本、ロゴ・画像なし
   const MADO = `  <p class="hint">掲載：2026年12月22日、窓の杜のニュース記事（ダイジェスト）で、このページ（無料版）が紹介されました。<a href="${MADO_URL}" rel="noopener noreferrer">記事を開く（窓の杜）</a>　※窓の杜は株式会社インプレスが運営するサイトです。当社とは提携などの関係はありません。</p>\n`;
   check("掲載実績：確定文とリンク（1本）がフッターの前にある", inv.includes(MADO + '  <p class="hint"><a href="../">AI Venture Lab の無料ツール</a>') && inv.split("forest.watch.impress.co.jp").length - 1 === 1 && !/<img|<iframe/.test(inv.replace(/<script[\s\S]*?<\/script>/g, "")), true);
