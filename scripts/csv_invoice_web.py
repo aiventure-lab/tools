@@ -3,7 +3,7 @@
 # - 検索向けの title と h1、スマートフォンの表示、有料版の案内（ページ下の1か所）
 # 元の index.html は products/tools-a1-invoice/build.py --web が作る。build.py の元（tools-a1-invoice/index.html）を
 # 直さずにここで足すのは、元を直すと販売中の有料版の zip の中身まで変わり、販売中のファイルとの照合ができなくなるため。
-# 実行の順：build.py --web --pro-url <URL> → python scripts/csv_invoice_web.py → python scripts/seo_meta.py → node tests/run-tests.js
+# 実行の順：build.py --web --pro-url <URL（下の PRO_URL と同じ値。違うと目印が合わず中止する）> → python scripts/csv_invoice_web.py → python scripts/seo_meta.py → node tests/run-tests.js
 # 何度実行しても同じ結果になる（適用済みの置き換えは飛ばす）。目印が見つからないときは中止する（元の文面が変わったら気づけるように）
 import json
 import sys
@@ -12,7 +12,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PAGE = ROOT / "csv-invoice" / "index.html"
 SAMPLE = ROOT / "csv-invoice" / "sample" / "sample-utf8.csv"
-PRO_URL = "https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF"
+# 販売ページは BOOTH に向ける（2026-12-23）。Polar は組織の審査前で決済できないと分かったため。
+# Polar に戻す・併記するのは、ログインなしのブラウザで決済画面の支払いボタンが有効と確かめてから（tasks.json T068）
+PRO_URL = "https://aiventure-lab.booth.pm/items/9474673"
 
 
 def fail(msg):
@@ -67,7 +69,7 @@ def patches(sample_text):
          '    <h2>有料版について（1,980円）</h2>\n'
          '    <p class="hint">有料版は、1回に作れる請求書の枚数に制限がなく、透かしが入りません。このツールの形式に加えて、Misoca・マネーフォワード クラウド請求書の CSV も読み込めます。計算と記載の内容は無料版と同じです。</p>\n'
          '    <p class="hint">有料版は HTML ファイル1つ（サンプル CSV と説明書つき）で、お使いの PC に保存してブラウザで開きます。請求書1,000枚分（1枚に明細1行）の CSV の読み込みと作成の処理は、当社の自動テストで確かめています（ブラウザでの1,000枚分の印刷・PDF への保存は確かめていません）。PDF に保存するときの時間は、お使いの PC とブラウザによって変わります。</p>\n'
-         f'    <p><a href="{PRO_URL}" rel="noopener">有料版の販売ページを開く</a></p>\n'
+         f'    <p><a href="{PRO_URL}" rel="noopener">有料版の販売ページ（BOOTH）を開く</a></p>\n'
          '  </div>\n'),
         # 7. サンプルのダウンロードは上に移したので、下には動作環境だけを残す
         ('  <p class="hint">サンプルの CSV（架空のデータ）：<a href="sample/sample-utf8.csv" download>UTF-8 版</a>、'
