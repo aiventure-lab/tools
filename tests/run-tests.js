@@ -168,7 +168,7 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("csv-invoice：購入ボタンの行は上部・上限到達時・下部", buyRows.map((m) => m[2] || "bottom").join(","), "buyTop,limitBuy,bottom");
   check("csv-invoice：購入ボタンの行はどれもボタンを含む", buyRows.every((m) => m[0].includes(BUTTONS)), true);
   const at = (s) => inv.indexOf(s);
-  check("csv-invoice：上部の購入ボタンは比較表の下・サンプルの欄より上", at('class="cmp"') < at('id="buyTop"') && at('id="buyTop"') < at('id="tryBox"'), true);
+  check("csv-invoice：上部の購入ボタンは比較表のすぐ下で、入力欄より上", at('class="cmp"') < at('id="buyTop"') && at('id="buyTop"') < at("<h2>1. 発行者の情報"), true);
   check("csv-invoice：上限到達時の購入ボタンは集計文のすぐ下で、最初は隠す", /<div id="summary" class="hint"><\/div>\n {4}<p class="buyRow" id="limitBuy" hidden>/.test(inv), true);
   check("csv-invoice：下部の購入ボタンは有料版の案内の中", at('id="proLink"') < at('<p class="buyRow">有料版の販売ページ') && at('<p class="buyRow">有料版の販売ページ') < at("返金："), true);
   // 購入ボタン（class="buy"）の行き先は BOOTH と Polar（UTM なし）だけ
@@ -197,7 +197,13 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("csv-invoice：BOOTH へのリンクは3か所", inv.split(PRO_URL).length - 1, 3);
   const proAt = inv.indexOf('id="proLink"'), printAt = inv.indexOf('id="print"');
   check("csv-invoice：有料版の案内は操作欄より下", proAt > printAt && printAt > 0, true);
-  check("csv-invoice：無料版と有料版の比較表が上にある", inv.indexOf('class="cmp"') > 0 && inv.indexOf('class="cmp"') < inv.indexOf('id="tryBox"'), true);
+  // 2026-12-24：サンプルで試す欄をリード文のすぐ下に移した（最初の画面で試せるように）。誤認させないための条件は次の3つで守る：
+  // 無料版の上限（3枚）を試す欄より前のリード文に書く／免責の文を試す欄のすぐ下に残す／比較表を入力欄より上に残す
+  check("csv-invoice：サンプルで試す欄はリード文のすぐ下で、欄の先頭がボタン", /無料版は1回に3枚までです。<\/p>\n {2}<div class="card try" id="tryBox">\n {4}<h2>まずはサンプルで試す<\/h2>\n {4}<p><button id="trySample" type="button">/.test(inv), true);
+  check("csv-invoice：免責の文は試す欄のすぐ下", /自動で選ばれます。<\/p>\n {2}<\/div>\n {2}<p class="hint"[^>]*>このツールは、入力された内容から請求書の書式を作る道具です。税務の判断や助言は行いません。/.test(inv) && inv.split('id="tryBox"').length - 1 === 1 && inv.indexOf("税務の判断や助言は行いません") < inv.indexOf('class="cmp"'), true);
+  // 透かしの注意は上部の購入ボタンのすぐ下（compliance の指摘 2026-12-24：並びを厳密に確かめる）
+  check("csv-invoice：透かしの注意は上部の購入ボタンのすぐ下", /<p class="buyRow" id="buyTop">[^\n]*<\/p>\n {4}<p class="warn" id="freeNote">/.test(inv) && /<\/table>\n {4}<p class="buyRow" id="buyTop">/.test(inv), true);
+  check("csv-invoice：無料版と有料版の比較表が入力欄より上にある", inv.indexOf('class="cmp"') > inv.indexOf('id="tryBox"') && inv.indexOf('class="cmp"') < inv.indexOf("<h2>1. 発行者の情報"), true);
   // 外部への通信なし：外に向くリンク・読み込みは、canonical・OGP（自サイト）と販売ページだけ
   const ext = [...inv.matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && u !== PRO_URL && u !== POLAR_BUY && u !== MADO_URL);
   check("csv-invoice：自サイト・販売ページ・掲載記事以外の外部 URL がない", ext.join(" "), "");

@@ -75,6 +75,17 @@
 <div class="app no-print">
   <h1 style="font-size:1.3rem">CSV 一括請求書メーカー（無料版）：CSV から請求書をまとめて作成</h1>
   <p class="lead">取引先ごとの明細を並べた CSV を読み込むと、請求書をまとめて作り、ブラウザの印刷で1つの PDF に保存できます（請求書ごとにページが分かれます）。登録は不要で、無料版は1回に3枚までです。</p>
+  <div class="card try" id="tryBox">
+    <h2>まずはサンプルで試す</h2>
+    <p><button id="trySample" type="button">サンプルの CSV で試す</button>
+      <span class="hint">　サンプルの CSV（架空のデータ）をダウンロード：<a href="sample/sample-utf8.csv" download>UTF-8 版</a>、<a href="sample/sample-sjis.csv" download>Shift_JIS 版</a></span></p>
+    <ol class="steps">
+      <li>「サンプルの CSV で試す」を押します（架空の取引先3社の明細を読み込みます）。</li>
+      <li>このページの下に請求書の見本が出ます。発行者名などは「1. 発行者の情報」で書き換えられます。</li>
+      <li>「請求書を印刷（PDF に保存）」を押し、印刷の画面で「PDF に保存」を選びます。</li>
+    </ol>
+    <p class="hint">自分の CSV は「2. CSV を読み込む」で選びます。サンプルと同じ見出し（請求番号・取引先・発行日・支払期限・品目・数量・単価・税率・備考・取引年月日）にすると、列の対応づけが自動で選ばれます。</p>
+  </div>
   <p class="hint" style="border-left:4px solid #2563eb;padding-left:8px">このツールは、入力された内容から請求書の書式を作る道具です。税務の判断や助言は行いません。適格請求書（インボイス）の記載事項と消費税額の計算は、2026年12月時点で当社が国税庁の公表資料で確認した内容に基づいて作っていますが、内容の正しさ・最新性を保証するものではありません。登録番号の有効性、税率の判断、端数処理の方法の選択、帳簿への記載などは、利用者ご自身で確認し、必要に応じて税務署や税理士にご相談ください。</p>
   <p class="hint">アカウント不要・データは PC から出ません（このファイルはブラウザの中だけで動き、CSV や入力した内容をどこにも送信・保存しません）。このツールは AI エージェント（Claude）が作成し、人間のオーナーの承認を得て公開しています。国税庁や各社のサービスとは関係のない非公式のツールです。</p>
   <div class="card" id="editionBox">
@@ -89,18 +100,6 @@
     </table>
     <p class="buyRow" id="buyTop">有料版（1,980円）：<a class="buy" href="https://aiventure-lab.booth.pm/items/9474673" rel="noopener">BOOTH で購入</a> <a class="buy alt" href="https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF" rel="noopener">Polar で購入（決済画面は英語）</a></p>
     <p class="warn" id="freeNote">無料版の請求書には「無料版」の透かしが入ります。透かし入りの請求書を、そのまま取引先に送らないでください。</p>
-  </div>
-
-  <div class="card try" id="tryBox">
-    <h2>まずはサンプルで試す</h2>
-    <ol class="steps">
-      <li>「サンプルの CSV で試す」を押します（架空の取引先3社の明細を読み込みます）。</li>
-      <li>このページの下に請求書の見本が出ます。発行者名などは「1. 発行者の情報」で書き換えられます。</li>
-      <li>「請求書を印刷（PDF に保存）」を押し、印刷の画面で「PDF に保存」を選びます。</li>
-    </ol>
-    <p><button id="trySample" type="button">サンプルの CSV で試す</button>
-      <span class="hint">　サンプルの CSV（架空のデータ）をダウンロード：<a href="sample/sample-utf8.csv" download>UTF-8 版</a>、<a href="sample/sample-sjis.csv" download>Shift_JIS 版</a></span></p>
-    <p class="hint">自分の CSV は「2. CSV を読み込む」で選びます。サンプルと同じ見出し（請求番号・取引先・発行日・支払期限・品目・数量・単価・税率・備考・取引年月日）にすると、列の対応づけが自動で選ばれます。</p>
   </div>
 
   <div class="card">

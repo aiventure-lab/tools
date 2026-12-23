@@ -65,22 +65,21 @@ def patches(sample_text):
         # 3. h1 と、何ができるかの1文
         ('  <h1 style="font-size:1.3rem">CSV 一括請求書メーカー（オフライン版）</h1>\n',
          '  <h1 style="font-size:1.3rem">CSV 一括請求書メーカー（無料版）：CSV から請求書をまとめて作成</h1>\n'
-         '  <p class="lead">取引先ごとの明細を並べた CSV を読み込むと、請求書をまとめて作り、ブラウザの印刷で1つの PDF に保存できます（請求書ごとにページが分かれます）。登録は不要で、無料版は1回に3枚までです。</p>\n'),
-        # 4. サンプルで試す導線（比較表のすぐ下、入力欄の前）
-        ('  </div>\n\n  <div class="card">\n    <h2>1. 発行者の情報</h2>\n',
-         '  </div>\n\n'
+         '  <p class="lead">取引先ごとの明細を並べた CSV を読み込むと、請求書をまとめて作り、ブラウザの印刷で1つの PDF に保存できます（請求書ごとにページが分かれます）。登録は不要で、無料版は1回に3枚までです。</p>\n'
+         # 4. サンプルで試す導線：リード文のすぐ下（2026-12-24、a1-funnel-review.md 改善案3）。
+         # 以前は比較表の後にあり、初めての人が最初の画面で試せなかった。ボタンを欄の先頭に置く。
+         # 無料版の上限（3枚）はすぐ上のリード文に、免責・比較表・購入ボタンはこの欄のすぐ下に、文面を変えずに残す
          '  <div class="card try" id="tryBox">\n'
          '    <h2>まずはサンプルで試す</h2>\n'
+         '    <p><button id="trySample" type="button">サンプルの CSV で試す</button>\n'
+         '      <span class="hint">　サンプルの CSV（架空のデータ）をダウンロード：<a href="sample/sample-utf8.csv" download>UTF-8 版</a>、<a href="sample/sample-sjis.csv" download>Shift_JIS 版</a></span></p>\n'
          '    <ol class="steps">\n'
          '      <li>「サンプルの CSV で試す」を押します（架空の取引先3社の明細を読み込みます）。</li>\n'
          '      <li>このページの下に請求書の見本が出ます。発行者名などは「1. 発行者の情報」で書き換えられます。</li>\n'
          '      <li>「請求書を印刷（PDF に保存）」を押し、印刷の画面で「PDF に保存」を選びます。</li>\n'
          '    </ol>\n'
-         '    <p><button id="trySample" type="button">サンプルの CSV で試す</button>\n'
-         '      <span class="hint">　サンプルの CSV（架空のデータ）をダウンロード：<a href="sample/sample-utf8.csv" download>UTF-8 版</a>、<a href="sample/sample-sjis.csv" download>Shift_JIS 版</a></span></p>\n'
          '    <p class="hint">自分の CSV は「2. CSV を読み込む」で選びます。サンプルと同じ見出し（請求番号・取引先・発行日・支払期限・品目・数量・単価・税率・備考・取引年月日）にすると、列の対応づけが自動で選ばれます。</p>\n'
-         '  </div>\n\n'
-         '  <div class="card">\n    <h2>1. 発行者の情報</h2>\n'),
+         '  </div>\n'),
         # 5. 3枚を超えたときの表示（購入ボタンは集計文のすぐ下の limitBuy に出す。集計文は textContent なのでリンクを入れられない）
         ("（残り ${r.truncated} 枚）`",
          "（残り ${r.truncated} 枚。有料版には枚数の制限がありません）`"),
