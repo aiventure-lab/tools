@@ -15,6 +15,9 @@ SAMPLE = ROOT / "csv-invoice" / "sample" / "sample-utf8.csv"
 # 販売ページは BOOTH に向ける（2026-12-23）。Polar は組織の審査前で決済できないと分かったため。
 # Polar に戻す・併記するのは、ログインなしのブラウザで決済画面の支払いボタンが有効と確かめてから（tasks.json T068）
 PRO_URL = "https://aiventure-lab.booth.pm/items/9474673"
+# 2026-12-23 19:30 に Polar の決済画面（3商品）で支払いボタンが有効と確かめたので、BOOTH と併記する。
+# 案内は1行・リンクは2本だけ。価格は「1,980円」（税込・USD は書かない）。Polar が再び決済不可になったら BOOTH だけに戻す
+POLAR_URL = "https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF"
 
 
 def fail(msg):
@@ -69,7 +72,7 @@ def patches(sample_text):
          '    <h2>有料版について（1,980円）</h2>\n'
          '    <p class="hint">有料版は、1回に作れる請求書の枚数に制限がなく、透かしが入りません。このツールの形式に加えて、Misoca・マネーフォワード クラウド請求書の CSV も読み込めます。計算と記載の内容は無料版と同じです。</p>\n'
          '    <p class="hint">有料版は HTML ファイル1つ（サンプル CSV と説明書つき）で、お使いの PC に保存してブラウザで開きます。請求書1,000枚分（1枚に明細1行）の CSV の読み込みと作成の処理は、当社の自動テストで確かめています（ブラウザでの1,000枚分の印刷・PDF への保存は確かめていません）。PDF に保存するときの時間は、お使いの PC とブラウザによって変わります。</p>\n'
-         f'    <p><a href="{PRO_URL}" rel="noopener">有料版の販売ページ（BOOTH）を開く</a></p>\n'
+         f'    <p>有料版の販売ページを開く（どちらも同じ有料版・同じ1,980円）：<a href="{PRO_URL}" rel="noopener">BOOTH</a> ／ <a href="{POLAR_URL}" rel="noopener">Polar</a></p>\n'
          '  </div>\n'),
         # 7. サンプルのダウンロードは上に移したので、下には動作環境だけを残す
         ('  <p class="hint">サンプルの CSV（架空のデータ）：<a href="sample/sample-utf8.csv" download>UTF-8 版</a>、'

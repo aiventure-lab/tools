@@ -153,10 +153,12 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
 
 // 11. csv-invoice の集客と購入への導線（scripts/csv_invoice_web.py が足す部分）
 {
-  // 販売ページは BOOTH（2026-12-23）。Polar は審査前で決済できないため、買えない画面へのリンクが残っていたら失敗にする
+  // 販売ページは BOOTH（2026-12-23）。Polar が再び決済不可になったら BOOTH だけに戻す
   const PRO_URL = "https://aiventure-lab.booth.pm/items/9474673";
-  check("csv-invoice：決済できない Polar へのリンクがない", inv.includes("buy.polar.sh"), false);
-  check("csv-invoice：販売ページのリンクの文言", inv.includes(`<a href="${PRO_URL}" rel="noopener">有料版の販売ページ（BOOTH）を開く</a>`), true);
+  // 2026-12-23 19:30 に Polar の決済が有効と確かめたので併記する。案内は1行・リンクは BOOTH と Polar の2本だけ
+  const POLAR_URL = "https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF";
+  check("csv-invoice：Polar へのリンクは1か所だけ", inv.split("buy.polar.sh").length - 1, 1);
+  check("csv-invoice：販売ページのリンクの文言", inv.includes(`<p>有料版の販売ページを開く（どちらも同じ有料版・同じ1,980円）：<a href="${PRO_URL}" rel="noopener">BOOTH</a> ／ <a href="${POLAR_URL}" rel="noopener">Polar</a></p>`), true);
   const title = (inv.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
   const h1 = (inv.match(/<h1[^>]*>([^<]*)<\/h1>/) || [])[1] || "";
   check("csv-invoice：title に狙う語（請求書・一括作成・CSV）", ["請求書", "一括作成", "CSV"].every((w) => title.includes(w)), true);
@@ -174,7 +176,7 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("csv-invoice：購入の案内は操作欄より下", proAt > printAt && printAt > 0 && inv.indexOf(PRO_URL) > proAt, true);
   check("csv-invoice：無料版と有料版の比較表が上にある", inv.indexOf('class="cmp"') > 0 && inv.indexOf('class="cmp"') < inv.indexOf('id="tryBox"'), true);
   // 外部への通信なし：外に向くリンク・読み込みは、canonical・OGP（自サイト）と販売ページだけ
-  const ext = [...inv.matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && u !== PRO_URL);
+  const ext = [...inv.matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && u !== PRO_URL && u !== POLAR_URL);
   check("csv-invoice：自サイトと販売ページ以外の外部 URL がない", ext.join(" "), "");
   check("csv-invoice：Cookie・保存領域を使わない", /document\.cookie|localStorage|sessionStorage|indexedDB/.test(inv), false);
   // スマートフォン：幅の狭い画面で入力欄を1列にし、請求書の見本を横スクロールにする
