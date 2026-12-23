@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- 外部への通信を一切させない（画像・フォント・スクリプトの読み込みも禁止）。インラインのスクリプトとスタイルだけを使う -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'none'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<!-- URL に認可コードが載るので、ほかのページへ移動しても Referer で送らない -->
+<meta name="referrer" content="no-referrer">
+<!-- 機能用のページなので検索結果に出さない（sitemap.xml・seo_meta.py の対象外） -->
+<meta name="robots" content="noindex, nofollow">
+<title>Threads 連携の認可コード（AI Venture Lab）</title>
+<style>
+body { margin:0; background:#f9fafb; color:#111827; font-family: system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Meiryo", sans-serif; line-height:1.7; }
+main { max-width:720px; margin:0 auto; padding:16px; }
+h1 { font-size:1.3rem; }
+.card { background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:16px; margin:12px 0; }
+#code { display:block; width:100%; font-family: ui-monospace, Consolas, monospace; font-size:.95rem; padding:8px; border:1px solid #9ca3af; border-radius:6px; word-break:break-all; background:#f3f4f6; min-height:2.5em; }
+button { font-size:1rem; padding:8px 20px; margin-top:10px; border:0; border-radius:6px; background:#059669; color:#fff; cursor:pointer; }
+button[disabled] { background:#9ca3af; cursor:default; }
+.hint { color:#4b5563; font-size:.85rem; }
+.warn { color:#b91c1c; font-weight:700; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Threads 連携の認可コード</h1>
+  <p class="hint">AI Venture Lab が自社の Threads アカウントを公式 API で運用するための、認可コードの受け取り用ページです。このページは、アドレスバーにあるコードを表示するだけです。コードをどこにも送信・保存せず、外部への通信・アクセス解析・Cookie も使っていません。</p>
+  <div class="card">
+    <p id="status">コードを確認しています…</p>
+    <output id="code" aria-live="polite"></output>
+    <button id="copy" type="button" disabled>コピー</button>
+    <p id="copied" class="hint"></p>
+  </div>
+  <p class="hint">コードは1時間以内に1回だけ使えます。PC の PowerShell で実行中のスクリプト（set-threads-token.ps1）に貼り付けてください。コードだけでは使えず、アプリの秘密情報と組み合わせたときだけトークンに交換できます。</p>
+</main>
+<script>
+// URL のクエリから認可コードを取り出す。末尾に付く「#_」はコードに含めない（Meta の公式の注意）。
+// 値は textContent で表示し、HTML として解釈しない。想定外の文字を含む値は表示しない。
+function extractCode(search, hash) {
+  var params = new URLSearchParams(search || "");
+  if (params.get("error")) return { error: "許可されませんでした（" + params.get("error") + "）。もう一度、スクリプトが表示した URL から始めてください。" };
+  var code = params.get("code");
+  if (!code) return { error: "コードが見つかりません。スクリプトが表示した URL を開いて「許可」を押したあとのページで使ってください。" };
+  code = code.replace(/#_?$/, "");
+  if (!/^[A-Za-z0-9_\-.]{10,2000}$/.test(code)) return { error: "コードの形式が想定と違うため、表示しません。最初からやり直してください。" };
+  return { code: code };
+}
+if (typeof document !== "undefined") {
+  var r = extractCode(location.search, location.hash);
+  var status = document.getElementById("status");
+  var out = document.getElementById("code");
+  var btn = document.getElementById("copy");
+  if (r.error) {
+    status.textContent = r.error;
+    status.className = "warn";
+  } else {
+    status.textContent = "次のコードをコピーして、スクリプトに貼り付けてください。";
+    out.textContent = r.code;
+    btn.disabled = false;
+    btn.addEventListener("click", function () {
+      var done = function () { document.getElementById("copied").textContent = "コピーしました。"; };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(r.code).then(done, function () { document.getElementById("copied").textContent = "コピーできませんでした。コードを選択してコピーしてください。"; });
+      } else {
+        document.getElementById("copied").textContent = "このブラウザでは自動でコピーできません。コードを選択してコピーしてください。";
+      }
+    });
+  }
+}
+</script>
+</body>
+</html>

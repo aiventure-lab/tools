@@ -85,7 +85,8 @@ def patches(sample_text):
         ("（残り ${r.truncated} 枚）`",
          "（残り ${r.truncated} 枚。有料版には枚数の制限がありません）`"),
         # 6. 有料版の案内（ページの下に1か所。誇張しない：試した枚数は「読み込みと作成の処理」に限る。価格は円だけ）
-        (f'  <p class="hint" id="proLink">有料版（1,980円・税込）：<a href="{PRO_URL}" rel="noopener">販売ページ</a></p>\n',
+        # 元の文面は build.py --web --pro-url が作る（2026-12-23 から「税込」を付けない「1,980円」）
+        (f'  <p class="hint" id="proLink">有料版（1,980円）：<a href="{PRO_URL}" rel="noopener">販売ページ</a></p>\n',
          '  <div class="card" id="proLink">\n'
          '    <h2>有料版について（1,980円）</h2>\n'
          '    <p class="hint">有料版は、1回に作れる請求書の枚数に制限がなく、透かしが入りません。このツールの形式に加えて、Misoca・マネーフォワード クラウド請求書の CSV も読み込めます。計算と記載の内容は無料版と同じです。</p>\n'

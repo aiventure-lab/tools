@@ -313,6 +313,31 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   pending.push(afterOwn);
 }
 
+// 9. Threads 連携の認可コードの受け口（承認015 2.2）：外部への通信をしない・コードだけを表示する・検索に出さない
+{
+  const vm = require("vm");
+  const h = fs.readFileSync(path.join(root, "threads-callback", "index.html"), "utf8");
+  check("受け口：外部のスクリプト・画像・スタイルを読み込まない", /<(script|img|link|iframe)[^>]+(src|href)=/i.test(h), false);
+  check("受け口：通信・Cookie・保存の API を使わない", /fetch\(|XMLHttpRequest|sendBeacon|document\.cookie|localStorage|sessionStorage|WebSocket|innerHTML/.test(h), false);
+  check("受け口：CSP で外部への接続を禁止する", h.includes("default-src 'none'") && h.includes("connect-src 'none'"), true);
+  check("受け口：Referer を送らない・検索に出さない", h.includes('name="referrer" content="no-referrer"') && h.includes('name="robots" content="noindex, nofollow"'), true);
+  check("受け口：サイトマップに入れない", sitemap.includes("threads-callback"), false);
+  // ページのスクリプトを document のない環境で読み、extractCode だけを確かめる
+  const js = h.match(/<script>([\s\S]*?)<\/script>/)[1];
+  const ctx = { URLSearchParams };
+  vm.runInNewContext(js, ctx);
+  check("受け口：code を取り出す", ctx.extractCode("?code=AQBx_y-z.123456&state=abc", "").code, "AQBx_y-z.123456");
+  check("受け口：末尾の #_ を取り除く", ctx.extractCode("?code=AQBx123456%23_", "#_").code, "AQBx123456");
+  check("受け口：code がなければエラー", !!ctx.extractCode("", "").error, true);
+  check("受け口：拒否されたらエラー", !!ctx.extractCode("?error=access_denied&error_reason=user_denied", "").error, true);
+  check("受け口：想定外の文字を含む値は表示しない", !!ctx.extractCode("?code=%3Cscript%3Ealert(1)%3C%2Fscript%3E", "").error, true);
+  const pv = fs.readFileSync(path.join(root, "privacy", "index.html"), "utf8");
+  // 外部の「読み込み」（スクリプト・画像・埋め込み・外部 CSS）がないこと。問い合わせ先への普通のリンク（<a>）は読み込みではないので許す
+  check("プライバシーポリシー：外部の読み込みがない", /<(script|img|iframe)\b/i.test(pv) || /<link[^>]+href="https?:/i.test(pv), false);
+  check("プライバシーポリシー：外部へのリンクは問い合わせ先の BOOTH だけ", (pv.match(/<a [^>]*href="https?:\/\/[^"]+"/g) || []).every((a) => a.includes('href="https://aiventure-lab.booth.pm/"')), true);
+  check("プライバシーポリシー：未記入の欄がない", /【[^】]*】/.test(pv), false);
+}
+
 Promise.all(pending).catch((e) => { fail++; console.log("NG   非同期の確認で例外: " + e.message); }).then(() => {
   console.log(fail ? `\n失敗 ${fail} 件` : "\nすべて成功");
   process.exit(fail ? 1 : 0);
