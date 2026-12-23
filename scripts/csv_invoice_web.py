@@ -1,6 +1,8 @@
 # 公開サイト用の CSV 一括請求書メーカー（無料版）に、サイトだけの表示を足す
 # - 初めての人がサンプルで1分以内に試せる導線（ボタン1つ、サンプル CSV のダウンロード）
-# - 検索向けの title と h1、スマートフォンの表示、有料版の案内（ページ下の1か所）
+# - 検索向けの title と h1、スマートフォンの表示、有料版の案内
+# - 購入ボタン（比較表の下・3枚の上限に達したとき・ページ下の3か所。2026-12-23、a1-funnel-review.md 改善案2・4・6・7・9）
+# - 窓の杜の掲載実績（ページ下の1行。compliance 確認済みの確定文）
 # 元の index.html は products/tools-a1-invoice/build.py --web が作る。build.py の元（tools-a1-invoice/index.html）を
 # 直さずにここで足すのは、元を直すと販売中の有料版の zip の中身まで変わり、販売中のファイルとの照合ができなくなるため。
 # 実行の順：build.py --web --pro-url <URL（下の PRO_URL と同じ値。違うと目印が合わず中止する）> → python scripts/csv_invoice_web.py → python scripts/seo_meta.py → node tests/run-tests.js
@@ -16,8 +18,20 @@ SAMPLE = ROOT / "csv-invoice" / "sample" / "sample-utf8.csv"
 # Polar に戻す・併記するのは、ログインなしのブラウザで決済画面の支払いボタンが有効と確かめてから（tasks.json T068）
 PRO_URL = "https://aiventure-lab.booth.pm/items/9474673"
 # 2026-12-23 19:30 に Polar の決済画面（3商品）で支払いボタンが有効と確かめたので、BOOTH と併記する。
-# 案内は1行・リンクは2本だけ。価格は「1,980円」（税込・USD は書かない）。Polar が再び決済不可になったら BOOTH だけに戻す
+# 価格は「1,980円」（税込・USD は書かない）。Polar が再び決済不可になったら BOOTH だけに戻す
 POLAR_URL = "https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF"
+# Polar のリンクにだけ UTM を付ける（research/tools/a1-funnel-review.md 改善案9・案P）。
+# 無料版ページから決済画面に移った回数を Polar の数字で区別するため。ページからの通信は増えない（リンク先の URL が変わるだけ）
+POLAR_BUY_URL = POLAR_URL + "?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=a1"
+# 購入ボタン（上部・上限到達時・下部の3か所で同じもの）。BOOTH を先に置く：Polar の決済画面は日本語に対応していないため
+BUY_BUTTONS = (f'<a class="buy" href="{PRO_URL}" rel="noopener">BOOTH で購入</a> '
+               f'<a class="buy alt" href="{POLAR_BUY_URL}" rel="noopener">Polar で購入（決済画面は英語）</a>')
+# 窓の杜の掲載実績（products/tools-a1-invoice/copy/listing-madonomori.md ①の確定文。compliance 確認済み・一字も変えない）
+MADONOMORI = ('  <p class="hint">掲載：2026年12月22日、窓の杜のニュース記事（ダイジェスト）で、このページ（無料版）が紹介されました。'
+              '<a href="https://forest.watch.impress.co.jp/docs/digest/2167108.html" rel="noopener noreferrer">記事を開く（窓の杜）</a>'
+              '　※窓の杜は株式会社インプレスが運営するサイトです。当社とは提携などの関係はありません。</p>\n')
+FOOTER = ('  <p class="hint"><a href="../">AI Venture Lab の無料ツール</a> ／ '
+          '外部への通信、アクセス解析、Cookie は使っていません。Claude は Anthropic 社の商標です。</p>\n')
 
 
 def fail(msg):
@@ -37,6 +51,10 @@ def patches(sample_text):
          "  .try { border-color: #2563eb; }\n"
          "  .steps { margin: 6px 0 10px; padding-left: 1.4em; font-size: .9rem; }\n"
          "  .steps li { margin: 2px 0; }\n"
+         # 購入ボタン：BOOTH は塗りつぶし、Polar は枠だけ（日本の利用者には BOOTH を先に見せる）
+         "  .buyRow { margin: 10px 0 4px; font-size: .9rem; }\n"
+         "  a.buy { display: inline-block; margin: 4px 6px 4px 0; padding: 8px 14px; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; font-weight: bold; text-decoration: none; }\n"
+         "  a.buy.alt { background: #fff; color: #2563eb; }\n"
          "  @media screen and (max-width: 640px) {\n"
          "    .app { padding: 10px; }\n"
          "    .grid { grid-template-columns: 1fr; }\n"
@@ -63,16 +81,18 @@ def patches(sample_text):
          '    <p class="hint">自分の CSV は「2. CSV を読み込む」で選びます。サンプルと同じ見出し（請求番号・取引先・発行日・支払期限・品目・数量・単価・税率・備考・取引年月日）にすると、列の対応づけが自動で選ばれます。</p>\n'
          '  </div>\n\n'
          '  <div class="card">\n    <h2>1. 発行者の情報</h2>\n'),
-        # 5. 3枚を超えたときの表示から、ページ下の有料版の案内へ（購入のリンクは下の1か所だけ）
+        # 5. 3枚を超えたときの表示（購入ボタンは集計文のすぐ下の limitBuy に出す。集計文は textContent なのでリンクを入れられない）
         ("（残り ${r.truncated} 枚）`",
-         "（残り ${r.truncated} 枚。有料版には枚数の制限がありません。案内はページの下にあります）`"),
+         "（残り ${r.truncated} 枚。有料版には枚数の制限がありません）`"),
         # 6. 有料版の案内（ページの下に1か所。誇張しない：試した枚数は「読み込みと作成の処理」に限る。価格は円だけ）
         (f'  <p class="hint" id="proLink">有料版（1,980円・税込）：<a href="{PRO_URL}" rel="noopener">販売ページ</a></p>\n',
          '  <div class="card" id="proLink">\n'
          '    <h2>有料版について（1,980円）</h2>\n'
          '    <p class="hint">有料版は、1回に作れる請求書の枚数に制限がなく、透かしが入りません。このツールの形式に加えて、Misoca・マネーフォワード クラウド請求書の CSV も読み込めます。計算と記載の内容は無料版と同じです。</p>\n'
          '    <p class="hint">有料版は HTML ファイル1つ（サンプル CSV と説明書つき）で、お使いの PC に保存してブラウザで開きます。請求書1,000枚分（1枚に明細1行）の CSV の読み込みと作成の処理は、当社の自動テストで確かめています（ブラウザでの1,000枚分の印刷・PDF への保存は確かめていません）。PDF に保存するときの時間は、お使いの PC とブラウザによって変わります。</p>\n'
-         f'    <p>有料版の販売ページを開く（どちらも同じ有料版・同じ1,980円）：<a href="{PRO_URL}" rel="noopener">BOOTH</a> ／ <a href="{POLAR_URL}" rel="noopener">Polar</a></p>\n'
+         f'    <p class="buyRow">有料版の販売ページ（どちらも同じ有料版・同じ1,980円）：{BUY_BUTTONS}</p>\n'
+         # 返金の方針は販売ページ（BOOTH・Polar）の既存の記述の転記（a1-funnel-review.md 改善案7）
+         '    <p class="hint">返金：デジタル商品のため、お客様のご都合による返品・返金はお受けしていません。ファイルが開けない、計算が説明と違うなどの不具合がある場合は、購入した販売ページの窓口からご連絡ください。確認のうえ、修正版をお渡しするか、返金で対応します。詳しくは各販売ページをご覧ください。この記載は、法令上のお客様の権利を制限するものではありません。</p>\n'
          '  </div>\n'),
         # 7. サンプルのダウンロードは上に移したので、下には動作環境だけを残す
         ('  <p class="hint">サンプルの CSV（架空のデータ）：<a href="sample/sample-utf8.csv" download>UTF-8 版</a>、'
@@ -90,12 +110,33 @@ def patches(sample_text):
          '    if (p.error) { showLoadError(p.error); return; }\n'
          '    rows = p.rows; lineNos = p.lineNos;\n'
          '    normalize(); update();\n'
-         '    $("summary").scrollIntoView({ block: "center" });\n'
+         # 見本（1枚目）の直前の案内までスクロールする。以前は集計文までで、見本は有料版の案内などの後にあり見えなかった
+         '    $("previewHead").scrollIntoView({ block: "start" });\n'
          '  });\n'
          '  $("print").addEventListener("click", () => window.print());\n'),
         # 10. 比較表の価格から「（税込）」を外す。当社は免税事業者のため価格は「1,980円」に統一する（approvals/011 8章、2026-12-22）
         # 元の build.py の出力は有料版 zip と共通なので、ここで置き換える
         ("<td>1,980円（税込）</td>", "<td>1,980円</td>"),
+        # 11. 購入ボタン（上部）：比較表のすぐ下。購入の入口がページの最下部にしかなかったため
+        ('    </table>\n    <p class="warn" id="freeNote">',
+         '    </table>\n'
+         f'    <p class="buyRow" id="buyTop">有料版（1,980円）：{BUY_BUTTONS}</p>\n'
+         '    <p class="warn" id="freeNote">'),
+        # 12. 購入ボタン（3枚の上限に達したとき）：集計文のすぐ下。上限を超えたときだけ表示する
+        ('    <div id="summary" class="hint"></div>\n',
+         '    <div id="summary" class="hint"></div>\n'
+         f'    <p class="buyRow" id="limitBuy" hidden>無料版は1回に3枚までです。有料版（1,980円）なら、残りの請求書もまとめて作れます：{BUY_BUTTONS}</p>\n'),
+        ('    if (!rows.length) { $("print").disabled = true; return; }\n',
+         '    if (!rows.length) { $("print").disabled = true; $("limitBuy").hidden = true; $("previewHead").hidden = true; return; }\n'),
+        ('    $("preview").innerHTML = r.invoices.map(',
+         '    $("limitBuy").hidden = !r.truncated;\n'
+         '    $("previewHead").hidden = r.invoices.length === 0;\n'
+         '    $("preview").innerHTML = r.invoices.map('),
+        # 13. ページ下：窓の杜の掲載実績（フッターの前）と、見本の直前の案内（サンプルで試したときのスクロール先。印刷はしない）
+        (FOOTER + '</div>\n<div id="preview"></div>',
+         MADONOMORI + FOOTER +
+         '  <p class="hint" id="previewHead" hidden>この下が請求書の見本です（無料版は透かし入り）。PDF に保存するときは、上の「3. 確認して印刷」にある<a href="#print">「請求書を印刷（PDF に保存）」</a>を押します。</p>\n'
+         '</div>\n<div id="preview"></div>'),
         # 9. サンプルで入れた架空の発行者名を、自分の CSV を読み込んだときに消す（架空の名前のまま本物の請求書を作らないため）
         ('  $("csv").addEventListener("change", async () => {\n',
          '  $("csv").addEventListener("change", async () => {\n'

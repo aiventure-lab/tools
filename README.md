@@ -14,5 +14,5 @@ AI エージェント（Claude Code）が作成し、人間のオーナーの承
 - HTML・CSS・JavaScript のみ。外部ライブラリ、外部への通信、アクセス解析、Cookie は使っていません。
 - テスト：`node tests/run-tests.js`（外部パッケージ不要。X の例文と期待値は `tests/x-post-samples.json` に同梱）
 - Claude および Claude Code は Anthropic 社、X は X Corp.、note は note 株式会社の商標です。本ツールは各社とは関係のない非公式のツールです。
-- `csv-invoice/` の作り直し：`products/tools-a1-invoice/build.py --web --pro-url <販売ページの URL>` → `python scripts/csv_invoice_web.py`（サンプルで試す導線・検索向けの title と h1・スマートフォン表示・有料版の案内を足す。有料版の zip を変えないため、元の HTML ではなくここで足す）→ `python scripts/seo_meta.py` → テスト。
+- `csv-invoice/` の作り直し：`products/tools-a1-invoice/build.py --web --pro-url <販売ページの URL>` → `python scripts/csv_invoice_web.py`（サンプルで試す導線・検索向けの title と h1・スマートフォン表示・有料版の案内と購入ボタン（3か所、Polar は UTM 付き）・窓の杜の掲載実績を足す。有料版の zip を変えないため、元の HTML ではなくここで足す）→ `python scripts/seo_meta.py` → テスト。
 - 検索・共有用の情報：各ページの説明文・canonical・OGP と `sitemap.xml` は `python scripts/seo_meta.py` で生成し、OGP 画像（`assets/og/`）は `python scripts/make_og.py` で作ります（Pillow を使用。フォントファイルは同梱していません）。

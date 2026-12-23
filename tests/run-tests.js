@@ -155,10 +155,29 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
 {
   // 販売ページは BOOTH（2026-12-23）。Polar が再び決済不可になったら BOOTH だけに戻す
   const PRO_URL = "https://aiventure-lab.booth.pm/items/9474673";
-  // 2026-12-23 19:30 に Polar の決済が有効と確かめたので併記する。案内は1行・リンクは BOOTH と Polar の2本だけ
+  // 2026-12-23 19:30 に Polar の決済が有効と確かめたので併記する。Polar には UTM を付ける（a1-funnel-review.md 案P。HTML の中では & を &amp; と書く）
   const POLAR_URL = "https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF";
-  check("csv-invoice：Polar へのリンクは1か所だけ", inv.split("buy.polar.sh").length - 1, 1);
-  check("csv-invoice：販売ページのリンクの文言", inv.includes(`<p>有料版の販売ページを開く（どちらも同じ有料版・同じ1,980円）：<a href="${PRO_URL}" rel="noopener">BOOTH</a> ／ <a href="${POLAR_URL}" rel="noopener">Polar</a></p>`), true);
+  const POLAR_BUY = POLAR_URL + "?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=a1";
+  const MADO_URL = "https://forest.watch.impress.co.jp/docs/digest/2167108.html";
+  check("csv-invoice：Polar へのリンクはすべて UTM 付き（3か所）", inv.split("buy.polar.sh").length - 1 === 3 && inv.split(POLAR_BUY + '"').length - 1 === 3, true);
+  check("csv-invoice：BOOTH には UTM を付けない", inv.includes(PRO_URL + "?"), false);
+  // 購入ボタン：上部（比較表の下）・上限到達時（集計文の下）・下部（有料版の案内）の3か所。どれも BOOTH が先、Polar が後で、Polar は英語の画面と添える
+  const BUTTONS = `<a class="buy" href="${PRO_URL}" rel="noopener">BOOTH で購入</a> <a class="buy alt" href="${POLAR_BUY}" rel="noopener">Polar で購入（決済画面は英語）</a>`;
+  check("csv-invoice：購入ボタンが3か所（同じ並び）", inv.split(BUTTONS).length - 1, 3);
+  const buyRows = [...inv.matchAll(/<p class="buyRow"( id="(\w+)")?[^>]*>[^\n]*<\/p>/g)];
+  check("csv-invoice：購入ボタンの行は上部・上限到達時・下部", buyRows.map((m) => m[2] || "bottom").join(","), "buyTop,limitBuy,bottom");
+  check("csv-invoice：購入ボタンの行はどれもボタンを含む", buyRows.every((m) => m[0].includes(BUTTONS)), true);
+  const at = (s) => inv.indexOf(s);
+  check("csv-invoice：上部の購入ボタンは比較表の下・サンプルの欄より上", at('class="cmp"') < at('id="buyTop"') && at('id="buyTop"') < at('id="tryBox"'), true);
+  check("csv-invoice：上限到達時の購入ボタンは集計文のすぐ下で、最初は隠す", /<div id="summary" class="hint"><\/div>\n {4}<p class="buyRow" id="limitBuy" hidden>/.test(inv), true);
+  check("csv-invoice：下部の購入ボタンは有料版の案内の中", at('id="proLink"') < at('<p class="buyRow">有料版の販売ページ') && at('<p class="buyRow">有料版の販売ページ') < at("返金："), true);
+  // 購入ボタン（class="buy"）の行き先は BOOTH と Polar（UTM 付き）だけ
+  const buyHrefs = [...inv.matchAll(/<a class="buy[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
+  check("csv-invoice：購入ボタンの行き先は BOOTH と Polar（UTM 付き）だけ", buyHrefs.length === 6 && buyHrefs.every((h, i) => h === (i % 2 ? POLAR_BUY : PRO_URL)), true);
+  check("csv-invoice：返金の方針（販売ページの記述の転記）", inv.includes("ファイルが開けない、計算が説明と違うなどの不具合がある場合は、購入した販売ページの窓口からご連絡ください。確認のうえ、修正版をお渡しするか、返金で対応します。") && inv.includes("法令上のお客様の権利を制限するものではありません。"), true);
+  // 窓の杜の掲載実績：compliance 確認済みの確定文（listing-madonomori.md ①）を一字も変えずに、フッターの前に1行。記事へのリンクは1本、ロゴ・画像なし
+  const MADO = `  <p class="hint">掲載：2026年12月22日、窓の杜のニュース記事（ダイジェスト）で、このページ（無料版）が紹介されました。<a href="${MADO_URL}" rel="noopener noreferrer">記事を開く（窓の杜）</a>　※窓の杜は株式会社インプレスが運営するサイトです。当社とは提携などの関係はありません。</p>\n`;
+  check("掲載実績：確定文とリンク（1本）がフッターの前にある", inv.includes(MADO + '  <p class="hint"><a href="../">AI Venture Lab の無料ツール</a>') && inv.split("forest.watch.impress.co.jp").length - 1 === 1 && !/<img|<iframe/.test(inv.replace(/<script[\s\S]*?<\/script>/g, "")), true);
   const title = (inv.match(/<title>([^<]*)<\/title>/) || [])[1] || "";
   const h1 = (inv.match(/<h1[^>]*>([^<]*)<\/h1>/) || [])[1] || "";
   check("csv-invoice：title に狙う語（請求書・一括作成・CSV）", ["請求書", "一括作成", "CSV"].every((w) => title.includes(w)), true);
@@ -169,15 +188,20 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("csv-invoice：ドルの表示がない", /USD|ドル|\$\s?\d/.test(visible), false);
   // 誤認させない表示：期限のある体験版のように書かない、未検証の「無制限」を書かない、確認前の「インボイス対応」を使わない
   check("csv-invoice：誤認のおそれのある言葉がない", /体験版|お試し期間|無制限|インボイス対応|今だけ|期間限定/.test(visible), false);
+  // 推薦・認定と誤認させない：掲載実績の文に「推薦」「認定」「公式」がなく、ページの表示にも「推薦」「認定」がない。
+  // ページの「公式」は既存の否定の表示（非公式・公式の連携機能ではありません）だけ（処理の中のコメントは表示されないので除く）
+  check("掲載実績：「推薦」「認定」「公式」の語がない", /推薦|認定|公式|おすすめ|お墨付き/.test(MADO) || /推薦|認定|おすすめ|お墨付き/.test(visible) || /公式/.test(visible.replace(/非公式|公式の連携機能ではありません/g, "")), false);
   check("csv-invoice：取引先ごとに PDF を分ける機能を書いていない", /取引先ごとに(別の)?\s?PDF/.test(visible), false);
-  // 購入のリンクはページの下の1か所だけ（ツールが主で案内が従）
-  check("csv-invoice：購入のリンクは1か所", inv.split(PRO_URL).length - 1, 1);
+  // 購入のリンクは3か所だけ（押し売りにしない。a1-funnel-review.md 改善案2）
+  check("csv-invoice：BOOTH へのリンクは3か所", inv.split(PRO_URL).length - 1, 3);
   const proAt = inv.indexOf('id="proLink"'), printAt = inv.indexOf('id="print"');
-  check("csv-invoice：購入の案内は操作欄より下", proAt > printAt && printAt > 0 && inv.indexOf(PRO_URL) > proAt, true);
+  check("csv-invoice：有料版の案内は操作欄より下", proAt > printAt && printAt > 0, true);
   check("csv-invoice：無料版と有料版の比較表が上にある", inv.indexOf('class="cmp"') > 0 && inv.indexOf('class="cmp"') < inv.indexOf('id="tryBox"'), true);
   // 外部への通信なし：外に向くリンク・読み込みは、canonical・OGP（自サイト）と販売ページだけ
-  const ext = [...inv.matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && u !== PRO_URL && u !== POLAR_URL);
-  check("csv-invoice：自サイトと販売ページ以外の外部 URL がない", ext.join(" "), "");
+  const ext = [...inv.matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && u !== PRO_URL && u !== POLAR_BUY && u !== MADO_URL);
+  check("csv-invoice：自サイト・販売ページ・掲載記事以外の外部 URL がない", ext.join(" "), "");
+  // ページを開いても外に通信しない：送信の API・外部の画像や埋め込みがない（計測は承認申請中のため入れない）
+  check("csv-invoice：外部への送信の処理がない", /sendBeacon|new Image\(|WebSocket|EventSource|<iframe|<img[^>]+src="https?:|url\(\s*["']?https?:/.test(inv), false);
   check("csv-invoice：Cookie・保存領域を使わない", /document\.cookie|localStorage|sessionStorage|indexedDB/.test(inv), false);
   // スマートフォン：幅の狭い画面で入力欄を1列にし、請求書の見本を横スクロールにする
   check("csv-invoice：viewport の指定", inv.includes('<meta name="viewport" content="width=device-width, initial-scale=1">'), true);
@@ -219,7 +243,7 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   const four = runCsv(sampleForRun + "INV-0004,追加の取引先（架空）,2027-01-31,2027-02-28,保守,1,1000,10,,2027-01-31\n");
   check("4枚の CSV：無料版は3枚まで", four.invoices.length, 3);
   check("4枚の CSV：残り1枚", four.truncated, 1);
-  check("上限を超えたときの表示から有料版の案内へ", inv.includes("（残り ${r.truncated} 枚。有料版には枚数の制限がありません。案内はページの下にあります）"), true);
+  check("上限を超えたときの表示", inv.includes("（残り ${r.truncated} 枚。有料版には枚数の制限がありません）"), true);
   // 異常系：数でない単価の行があると、行番号つきのエラーになり、印刷できない
   const bad = runCsv(sampleForRun + "INV-0009,誤りのある取引先（架空）,2027-01-31,2027-02-28,保守,1,千円,10,,2027-01-31\n");
   check("誤りのある CSV：エラー1件（7行目）", bad.errors.length === 1 && bad.errors[0].line === 7, true);
@@ -228,11 +252,12 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   // 画面の処理：最小限の DOM の代わりを作り、ページの操作用のスクリプトを動かす（外部パッケージを使わないため）
   const uiSrc = (inv.match(/<script>\n(\s*\/\/ 版（無料版・有料版）[\s\S]*?)<\/script>/) || [])[1] || "";
   const els = {};
+  let scrolledTo = ""; // サンプルで試したときのスクロール先
   const mkEl = (tag, id) => {
     const el = { tag, id, value: "", checked: false, hidden: false, disabled: false, title: "", innerHTML: "", dataset: {}, files: [], options: [], children: [], listeners: {},
       addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
       appendChild(c) { this.children.push(c); return c; }, append(...cs) { this.children.push(...cs); },
-      add(o) { this.options.push(o); }, scrollIntoView() {}, click() {}, dispatchEvent() {} };
+      add(o) { this.options.push(o); }, scrollIntoView() { scrolledTo = this.id; }, click() {}, dispatchEvent() {} };
     let text = "";
     Object.defineProperty(el, "textContent", { get: () => text, set: (v) => { text = String(v); el.children = []; } });
     return el;
@@ -261,6 +286,8 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   fire("trySample", "click");
   check("画面：サンプルで発行者名に架空の名前が入る", document.getElementById("s-name").value, "サンプル発行者（架空）");
   check("画面：サンプルで3枚になり印刷できる", document.getElementById("summary").textContent.startsWith("請求書 3 枚") && document.getElementById("print").disabled === false, true);
+  check("画面：サンプルのあと請求書の見本の直前へスクロールする", scrolledTo === "previewHead" && document.getElementById("previewHead").hidden === false, true);
+  check("画面：サンプル（3枚）では上限の購入ボタンを出さない", document.getElementById("limitBuy").hidden, true);
   // サンプルのあとに自分の CSV を読み込むと、架空の発行者名は消える（架空の名前のまま本物の請求書を作らないため）
   const ownCsv = Buffer.from("取引先,発行日,品目,数量,単価,税率,取引年月日\n自社の取引先,2027-02-28,保守,1,5000,10,2027-02-28\n", "utf8");
   document.getElementById("csv").files = [{ arrayBuffer: async () => ownCsv.buffer.slice(ownCsv.byteOffset, ownCsv.byteOffset + ownCsv.length) }];
@@ -270,7 +297,18 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
     // 利用者が自分で入れた発行者名は、CSV を読み込んでも消さない
     document.getElementById("s-name").value = "自社（架空）";
     return fire("csv", "change");
-  }).then(() => check("画面：自分で入れた発行者名は残る", document.getElementById("s-name").value, "自社（架空）"));
+  }).then(() => {
+    check("画面：自分で入れた発行者名は残る", document.getElementById("s-name").value, "自社（架空）");
+    // 4枚の CSV：上限に達したので、集計文の下に購入ボタンを出す
+    const fourCsv = Buffer.from(sampleFile + "INV-0004,追加の取引先（架空）,2027-01-31,2027-02-28,保守,1,1000,10,,2027-01-31\n", "utf8");
+    document.getElementById("csv").files = [{ arrayBuffer: async () => fourCsv.buffer.slice(fourCsv.byteOffset, fourCsv.byteOffset + fourCsv.length) }];
+    return fire("csv", "change");
+  }).then(() => {
+    check("画面：4枚の CSV で上限の購入ボタンを出す", document.getElementById("limitBuy").hidden === false && document.getElementById("summary").textContent.includes("残り 1 枚"), true);
+    // 異常系：読み込みに失敗したら、上限の購入ボタンも見本の案内も隠す
+    document.getElementById("csv").files = [{ arrayBuffer: async () => { throw new Error("読み込みの失敗（テスト）"); } }];
+    return fire("csv", "change");
+  }).then(() => check("画面：読み込みに失敗したら購入ボタンと見本の案内を隠す", document.getElementById("limitBuy").hidden === true && document.getElementById("previewHead").hidden === true, true));
   pending.push(afterOwn);
 }
 

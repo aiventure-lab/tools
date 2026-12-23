@@ -54,6 +54,9 @@
   .try { border-color: #2563eb; }
   .steps { margin: 6px 0 10px; padding-left: 1.4em; font-size: .9rem; }
   .steps li { margin: 2px 0; }
+  .buyRow { margin: 10px 0 4px; font-size: .9rem; }
+  a.buy { display: inline-block; margin: 4px 6px 4px 0; padding: 8px 14px; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; font-weight: bold; text-decoration: none; }
+  a.buy.alt { background: #fff; color: #2563eb; }
   @media screen and (max-width: 640px) {
     .app { padding: 10px; }
     .grid { grid-template-columns: 1fr; }
@@ -84,6 +87,7 @@
       <tr><td>読み込める CSV</td><td>このツールの形式</td><td>このツールの形式、Misoca・マネーフォワード クラウド請求書の CSV</td></tr>
       <tr><td>価格</td><td>無料</td><td>1,980円</td></tr>
     </table>
+    <p class="buyRow" id="buyTop">有料版（1,980円）：<a class="buy" href="https://aiventure-lab.booth.pm/items/9474673" rel="noopener">BOOTH で購入</a> <a class="buy alt" href="https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=a1" rel="noopener">Polar で購入（決済画面は英語）</a></p>
     <p class="warn" id="freeNote">無料版の請求書には「無料版」の透かしが入ります。透かし入りの請求書を、そのまま取引先に送らないでください。</p>
   </div>
 
@@ -136,6 +140,7 @@
   <div class="card">
     <h2>3. 確認して印刷</h2>
     <div id="summary" class="hint"></div>
+    <p class="buyRow" id="limitBuy" hidden>無料版は1回に3枚までです。有料版（1,980円）なら、残りの請求書もまとめて作れます：<a class="buy" href="https://aiventure-lab.booth.pm/items/9474673" rel="noopener">BOOTH で購入</a> <a class="buy alt" href="https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=a1" rel="noopener">Polar で購入（決済画面は英語）</a></p>
     <ul id="errors" class="err"></ul>
     <p><button id="print" type="button" disabled>請求書を印刷（PDF に保存）</button>
       <span class="hint">印刷の画面で「PDF に保存」を選ぶと、請求書ごとにページが分かれた PDF になります。</span></p>
@@ -144,10 +149,13 @@
     <h2>有料版について（1,980円）</h2>
     <p class="hint">有料版は、1回に作れる請求書の枚数に制限がなく、透かしが入りません。このツールの形式に加えて、Misoca・マネーフォワード クラウド請求書の CSV も読み込めます。計算と記載の内容は無料版と同じです。</p>
     <p class="hint">有料版は HTML ファイル1つ（サンプル CSV と説明書つき）で、お使いの PC に保存してブラウザで開きます。請求書1,000枚分（1枚に明細1行）の CSV の読み込みと作成の処理は、当社の自動テストで確かめています（ブラウザでの1,000枚分の印刷・PDF への保存は確かめていません）。PDF に保存するときの時間は、お使いの PC とブラウザによって変わります。</p>
-    <p>有料版の販売ページを開く（どちらも同じ有料版・同じ1,980円）：<a href="https://aiventure-lab.booth.pm/items/9474673" rel="noopener">BOOTH</a> ／ <a href="https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF" rel="noopener">Polar</a></p>
+    <p class="buyRow">有料版の販売ページ（どちらも同じ有料版・同じ1,980円）：<a class="buy" href="https://aiventure-lab.booth.pm/items/9474673" rel="noopener">BOOTH で購入</a> <a class="buy alt" href="https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=a1" rel="noopener">Polar で購入（決済画面は英語）</a></p>
+    <p class="hint">返金：デジタル商品のため、お客様のご都合による返品・返金はお受けしていません。ファイルが開けない、計算が説明と違うなどの不具合がある場合は、購入した販売ページの窓口からご連絡ください。確認のうえ、修正版をお渡しするか、返金で対応します。詳しくは各販売ページをご覧ください。この記載は、法令上のお客様の権利を制限するものではありません。</p>
   </div>
   <p class="hint">動作を確かめた環境は Windows 11 の Microsoft Edge です。スマートフォンでは画面の幅に合わせて表示しますが、印刷（PDF に保存）は確かめていません。</p>
+  <p class="hint">掲載：2026年12月22日、窓の杜のニュース記事（ダイジェスト）で、このページ（無料版）が紹介されました。<a href="https://forest.watch.impress.co.jp/docs/digest/2167108.html" rel="noopener noreferrer">記事を開く（窓の杜）</a>　※窓の杜は株式会社インプレスが運営するサイトです。当社とは提携などの関係はありません。</p>
   <p class="hint"><a href="../">AI Venture Lab の無料ツール</a> ／ 外部への通信、アクセス解析、Cookie は使っていません。Claude は Anthropic 社の商標です。</p>
+  <p class="hint" id="previewHead" hidden>この下が請求書の見本です（無料版は透かし入り）。PDF に保存するときは、上の「3. 確認して印刷」にある<a href="#print">「請求書を印刷（PDF に保存）」</a>を押します。</p>
 </div>
 <div id="preview"></div>
 
@@ -531,16 +539,18 @@ ${inv.note ? `<p class="small">${esc(inv.note)}</p>` : ""}
     $("regWarn").textContent = !s.issuer.registrationNumber ? "登録番号がないため、この請求書は適格請求書（インボイス）になりません（題名は「請求書」のままです）"
       : !InvoiceCore.isRegistrationNumber(s.issuer.registrationNumber) ? "T と13桁の数字の形ではありません。この形でない間は、適格請求書の表示をしません" : "";
     const errs = $("errors"); errs.textContent = ""; $("preview").textContent = "";
-    if (!rows.length) { $("print").disabled = true; return; }
+    if (!rows.length) { $("print").disabled = true; $("limitBuy").hidden = true; $("previewHead").hidden = true; return; }
     const r = InvoiceCore.buildInvoices(normRows, normLineNos, currentMapping(), s, EDITION);
     for (const e of r.errors.slice(0, 50)) { const li = document.createElement("li"); li.textContent = `${e.line}行目：${e.message}`; errs.appendChild(li); }
     if (r.errors.length > 50) { const li = document.createElement("li"); li.textContent = `ほか ${r.errors.length - 50} 件`; errs.appendChild(li); }
     const warn = new Set();
     for (const inv of r.invoices) InvoiceCore.checkRequired(inv, s).forEach((m) => warn.add(itemNames[m] || itemNames["issuer.registrationNumber"]));
     $("summary").textContent = `請求書 ${r.invoices.length} 枚（エラーの行 ${r.errors.length}、空行 ${r.skippedBlank}）` +
-      (r.truncated ? `。無料版のため、最初の ${InvoiceCore.EDITIONS[EDITION].maxInvoices} 枚だけを表示しています（残り ${r.truncated} 枚。有料版には枚数の制限がありません。案内はページの下にあります）` : "") +
+      (r.truncated ? `。無料版のため、最初の ${InvoiceCore.EDITIONS[EDITION].maxInvoices} 枚だけを表示しています（残り ${r.truncated} 枚。有料版には枚数の制限がありません）` : "") +
       (warn.size ? `。空欄の項目があります：${[...warn].join("、")}` : "");
     // 請求書の HTML は core.js の renderInvoice が作り、値はすべてエスケープ済み
+    $("limitBuy").hidden = !r.truncated;
+    $("previewHead").hidden = r.invoices.length === 0;
     $("preview").innerHTML = r.invoices.map((inv) => InvoiceCore.renderInvoice(inv, s, EDITION)).join("");
     // 印刷を止める条件（エラーの行、題名と登録番号の食い違い、取引年月日がない、宛名の確認がない）
     const blockers = InvoiceCore.printBlockers(r.invoices, s, { errorCount: r.errors.length, recipientIsCode, recipientConfirmed: $("recipientOk").checked });
@@ -587,7 +597,7 @@ ${inv.note ? `<p class="small">${esc(inv.note)}</p>` : ""}
     if (p.error) { showLoadError(p.error); return; }
     rows = p.rows; lineNos = p.lineNos;
     normalize(); update();
-    $("summary").scrollIntoView({ block: "center" });
+    $("previewHead").scrollIntoView({ block: "start" });
   });
   $("print").addEventListener("click", () => window.print());
   // 設定の保存と読み込み（ファイルで行う。ブラウザの保存領域やサーバーには置かない）
