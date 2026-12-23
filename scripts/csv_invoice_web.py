@@ -1,7 +1,7 @@
 # 公開サイト用の CSV 一括請求書メーカー（無料版）に、サイトだけの表示を足す
 # - 初めての人がサンプルで1分以内に試せる導線（ボタン1つ、サンプル CSV のダウンロード）
 # - 検索向けの title と h1、スマートフォンの表示、有料版の案内
-# - 購入ボタン（比較表の下・3枚の上限に達したとき・ページ下の3か所。2026-12-23、a1-funnel-review.md 改善案2・4・6・7・9）
+# - 購入ボタン（比較表の下・3枚の上限に達したとき・ページ下の3か所。2026-12-23、a1-funnel-review.md 改善案2・4・6・7）
 # - 窓の杜の掲載実績（ページ下の1行。compliance 確認済みの確定文）
 # 元の index.html は products/tools-a1-invoice/build.py --web が作る。build.py の元（tools-a1-invoice/index.html）を
 # 直さずにここで足すのは、元を直すと販売中の有料版の zip の中身まで変わり、販売中のファイルとの照合ができなくなるため。
@@ -20,9 +20,9 @@ PRO_URL = "https://aiventure-lab.booth.pm/items/9474673"
 # 2026-12-23 19:30 に Polar の決済画面（3商品）で支払いボタンが有効と確かめたので、BOOTH と併記する。
 # 価格は「1,980円」（税込・USD は書かない）。Polar が再び決済不可になったら BOOTH だけに戻す
 POLAR_URL = "https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF"
-# Polar のリンクにだけ UTM を付ける（research/tools/a1-funnel-review.md 改善案9・案P）。
-# 無料版ページから決済画面に移った回数を Polar の数字で区別するため。ページからの通信は増えない（リンク先の URL が変わるだけ）
-POLAR_BUY_URL = POLAR_URL + "?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=a1"
+# Polar のリンクに UTM は付けない。UTM は計測にあたり、事前の承認が必要と compliance が判定したため（2026-12-23、承認申請013 ④で申請中）。
+# 承認されたら、ここで POLAR_URL に UTM を足す（テストも合わせて直す）
+POLAR_BUY_URL = POLAR_URL
 # 購入ボタン（上部・上限到達時・下部の3か所で同じもの）。BOOTH を先に置く：Polar の決済画面は日本語に対応していないため
 BUY_BUTTONS = (f'<a class="buy" href="{PRO_URL}" rel="noopener">BOOTH で購入</a> '
                f'<a class="buy alt" href="{POLAR_BUY_URL}" rel="noopener">Polar で購入（決済画面は英語）</a>')
@@ -91,8 +91,8 @@ def patches(sample_text):
          '    <p class="hint">有料版は、1回に作れる請求書の枚数に制限がなく、透かしが入りません。このツールの形式に加えて、Misoca・マネーフォワード クラウド請求書の CSV も読み込めます。計算と記載の内容は無料版と同じです。</p>\n'
          '    <p class="hint">有料版は HTML ファイル1つ（サンプル CSV と説明書つき）で、お使いの PC に保存してブラウザで開きます。請求書1,000枚分（1枚に明細1行）の CSV の読み込みと作成の処理は、当社の自動テストで確かめています（ブラウザでの1,000枚分の印刷・PDF への保存は確かめていません）。PDF に保存するときの時間は、お使いの PC とブラウザによって変わります。</p>\n'
          f'    <p class="buyRow">有料版の販売ページ（どちらも同じ有料版・同じ1,980円）：{BUY_BUTTONS}</p>\n'
-         # 返金の方針は販売ページ（BOOTH・Polar）の既存の記述の転記（a1-funnel-review.md 改善案7）
-         '    <p class="hint">返金：デジタル商品のため、お客様のご都合による返品・返金はお受けしていません。ファイルが開けない、計算が説明と違うなどの不具合がある場合は、購入した販売ページの窓口からご連絡ください。確認のうえ、修正版をお渡しするか、返金で対応します。詳しくは各販売ページをご覧ください。この記載は、法令上のお客様の権利を制限するものではありません。</p>\n'
+         # 返金の方針（a1-funnel-review.md 改善案7）。文言は compliance の確定文（2026-12-23）で、一字も変えない
+         '    <p class="hint">返金：デジタル商品のため、お客様のご都合による返品・返金は原則としてお受けしていません。ファイルが開けない、計算が説明と違うなどの不具合がある場合は、購入したサービスの問い合わせ先（BOOTH はメッセージ機能、Polar はストアページに記載のメールアドレス）からご連絡ください。確認のうえ、修正版をお渡しするか、返金で対応します。決済に関する手続きは、各販売サービスの規約に従います。この記載は、法令上のお客様の権利を制限するものではありません。</p>\n'
          '  </div>\n'),
         # 7. サンプルのダウンロードは上に移したので、下には動作環境だけを残す
         ('  <p class="hint">サンプルの CSV（架空のデータ）：<a href="sample/sample-utf8.csv" download>UTF-8 版</a>、'

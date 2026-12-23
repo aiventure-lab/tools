@@ -155,12 +155,12 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
 {
   // 販売ページは BOOTH（2026-12-23）。Polar が再び決済不可になったら BOOTH だけに戻す
   const PRO_URL = "https://aiventure-lab.booth.pm/items/9474673";
-  // 2026-12-23 19:30 に Polar の決済が有効と確かめたので併記する。Polar には UTM を付ける（a1-funnel-review.md 案P。HTML の中では & を &amp; と書く）
+  // 2026-12-23 19:30 に Polar の決済が有効と確かめたので併記する。UTM は計測にあたり承認前のため付けない（compliance 判定 2026-12-23、承認申請013 ④）
   const POLAR_URL = "https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF";
-  const POLAR_BUY = POLAR_URL + "?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=a1";
+  const POLAR_BUY = POLAR_URL;
   const MADO_URL = "https://forest.watch.impress.co.jp/docs/digest/2167108.html";
-  check("csv-invoice：Polar へのリンクはすべて UTM 付き（3か所）", inv.split("buy.polar.sh").length - 1 === 3 && inv.split(POLAR_BUY + '"').length - 1 === 3, true);
-  check("csv-invoice：BOOTH には UTM を付けない", inv.includes(PRO_URL + "?"), false);
+  check("csv-invoice：Polar へのリンクは3か所で、どれも UTM なし", inv.split("buy.polar.sh").length - 1 === 3 && inv.split(POLAR_URL + '"').length - 1 === 3, true);
+  check("csv-invoice：UTM などのクエリをどのリンクにも付けない", /utm_|href="https?:\/\/[^"]*\?/.test(inv), false);
   // 購入ボタン：上部（比較表の下）・上限到達時（集計文の下）・下部（有料版の案内）の3か所。どれも BOOTH が先、Polar が後で、Polar は英語の画面と添える
   const BUTTONS = `<a class="buy" href="${PRO_URL}" rel="noopener">BOOTH で購入</a> <a class="buy alt" href="${POLAR_BUY}" rel="noopener">Polar で購入（決済画面は英語）</a>`;
   check("csv-invoice：購入ボタンが3か所（同じ並び）", inv.split(BUTTONS).length - 1, 3);
@@ -171,10 +171,11 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("csv-invoice：上部の購入ボタンは比較表の下・サンプルの欄より上", at('class="cmp"') < at('id="buyTop"') && at('id="buyTop"') < at('id="tryBox"'), true);
   check("csv-invoice：上限到達時の購入ボタンは集計文のすぐ下で、最初は隠す", /<div id="summary" class="hint"><\/div>\n {4}<p class="buyRow" id="limitBuy" hidden>/.test(inv), true);
   check("csv-invoice：下部の購入ボタンは有料版の案内の中", at('id="proLink"') < at('<p class="buyRow">有料版の販売ページ') && at('<p class="buyRow">有料版の販売ページ') < at("返金："), true);
-  // 購入ボタン（class="buy"）の行き先は BOOTH と Polar（UTM 付き）だけ
+  // 購入ボタン（class="buy"）の行き先は BOOTH と Polar（UTM なし）だけ
   const buyHrefs = [...inv.matchAll(/<a class="buy[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
-  check("csv-invoice：購入ボタンの行き先は BOOTH と Polar（UTM 付き）だけ", buyHrefs.length === 6 && buyHrefs.every((h, i) => h === (i % 2 ? POLAR_BUY : PRO_URL)), true);
-  check("csv-invoice：返金の方針（販売ページの記述の転記）", inv.includes("ファイルが開けない、計算が説明と違うなどの不具合がある場合は、購入した販売ページの窓口からご連絡ください。確認のうえ、修正版をお渡しするか、返金で対応します。") && inv.includes("法令上のお客様の権利を制限するものではありません。"), true);
+  check("csv-invoice：購入ボタンの行き先は BOOTH と Polar（UTM なし）だけ", buyHrefs.length === 6 && buyHrefs.every((h, i) => h === (i % 2 ? POLAR_BUY : PRO_URL)), true);
+  // 返金の文は compliance の確定文（2026-12-23）と一字も違わないこと
+  check("csv-invoice：返金の方針（compliance の確定文）", inv.includes('<p class="hint">返金：デジタル商品のため、お客様のご都合による返品・返金は原則としてお受けしていません。ファイルが開けない、計算が説明と違うなどの不具合がある場合は、購入したサービスの問い合わせ先（BOOTH はメッセージ機能、Polar はストアページに記載のメールアドレス）からご連絡ください。確認のうえ、修正版をお渡しするか、返金で対応します。決済に関する手続きは、各販売サービスの規約に従います。この記載は、法令上のお客様の権利を制限するものではありません。</p>'), true);
   // 窓の杜の掲載実績：compliance 確認済みの確定文（listing-madonomori.md ①）を一字も変えずに、フッターの前に1行。記事へのリンクは1本、ロゴ・画像なし
   const MADO = `  <p class="hint">掲載：2026年12月22日、窓の杜のニュース記事（ダイジェスト）で、このページ（無料版）が紹介されました。<a href="${MADO_URL}" rel="noopener noreferrer">記事を開く（窓の杜）</a>　※窓の杜は株式会社インプレスが運営するサイトです。当社とは提携などの関係はありません。</p>\n`;
   check("掲載実績：確定文とリンク（1本）がフッターの前にある", inv.includes(MADO + '  <p class="hint"><a href="../">AI Venture Lab の無料ツール</a>') && inv.split("forest.watch.impress.co.jp").length - 1 === 1 && !/<img|<iframe/.test(inv.replace(/<script[\s\S]*?<\/script>/g, "")), true);
