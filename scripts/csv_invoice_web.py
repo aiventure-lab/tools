@@ -55,7 +55,10 @@ def patches(sample_text):
          "  .buyRow { margin: 10px 0 4px; font-size: .9rem; }\n"
          "  a.buy { display: inline-block; margin: 4px 6px 4px 0; padding: 8px 14px; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; font-weight: bold; text-decoration: none; }\n"
          "  a.buy.alt { background: #fff; color: #2563eb; }\n"
+         # スマートフォン向けの案内（2026-12-24）：幅の狭い画面だけに出す。PC では隠す
+         "  .pcNote { display: none; font-size: .85rem; border-left: 4px solid #f59e0b; padding-left: 8px; }\n"
          "  @media screen and (max-width: 640px) {\n"
+         "    .pcNote { display: block; }\n"
          "    .app { padding: 10px; }\n"
          "    .grid { grid-template-columns: 1fr; }\n"
          "    table.cmp { font-size: .8rem; }\n"
@@ -73,6 +76,9 @@ def patches(sample_text):
          '    <h2>まずはサンプルで試す</h2>\n'
          '    <p><button id="trySample" type="button">サンプルの CSV で試す</button>\n'
          '      <span class="hint">　サンプルの CSV（架空のデータ）をダウンロード：<a href="sample/sample-utf8.csv" download>UTF-8 版</a>、<a href="sample/sample-sjis.csv" download>Shift_JIS 版</a></span></p>\n'
+         # スマートフォンで来た人への案内（2026-12-24、T099）。Threads からの訪問はスマートフォンが中心とみられるが、
+         # このツールは PC で使うもので、PC で開き直す手段がなかった。動作環境の説明はページ下の文と同じ事実だけを書く
+         '    <p class="pcNote" id="pcNote">スマートフォンでご覧の方へ：スマートフォンでもサンプルを表示できるように作っていますが、実機では確かめていません。動作を確かめた環境は PC（Windows 11 の Microsoft Edge）で、スマートフォンでの印刷（PDF に保存）は確かめていません。あとで PC で開けるよう、URL をコピーできます。<br><button class="sub" id="copyUrl" type="button">このページの URL をコピー</button><span id="copyDone" class="hint" aria-live="polite"></span></p>\n'
          '    <ol class="steps">\n'
          '      <li>「サンプルの CSV で試す」を押します（架空の取引先3社の明細を読み込みます）。</li>\n'
          '      <li>このページの下に請求書の見本が出ます。発行者名などは「1. 発行者の情報」で書き換えられます。</li>\n'
@@ -114,6 +120,12 @@ def patches(sample_text):
          '    normalize(); update();\n'
          # 見本（1枚目）の直前の案内までスクロールする。以前は集計文までで、見本は有料版の案内などの後にあり見えなかった
          '    $("previewHead").scrollIntoView({ block: "start" });\n'
+         '  });\n'
+         '  // URL をコピー：スマートフォンで来た人が、あとで PC で開けるようにする。端末のクリップボードにこのページの URL を書くだけで、外部とは通信しない\n'
+         '  $("copyUrl").addEventListener("click", async () => {\n'
+         '    const url = "https://aiventure-lab.github.io/tools/csv-invoice/";\n'
+         '    try { await navigator.clipboard.writeText(url); $("copyDone").textContent = "　コピーしました。PC のブラウザに貼り付けて開いてください。"; }\n'
+         '    catch (e) { $("copyDone").textContent = "　コピーできませんでした。PC でこの URL を開いてください：" + url; }\n'
          '  });\n'
          '  $("print").addEventListener("click", () => window.print());\n'),
         # 10. 比較表の価格から「（税込）」を外す。当社は免税事業者のため価格は「1,980円」に統一する（approvals/011 8章、2026-12-22）

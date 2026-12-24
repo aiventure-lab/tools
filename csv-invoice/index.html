@@ -57,7 +57,9 @@
   .buyRow { margin: 10px 0 4px; font-size: .9rem; }
   a.buy { display: inline-block; margin: 4px 6px 4px 0; padding: 8px 14px; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; font-weight: bold; text-decoration: none; }
   a.buy.alt { background: #fff; color: #2563eb; }
+  .pcNote { display: none; font-size: .85rem; border-left: 4px solid #f59e0b; padding-left: 8px; }
   @media screen and (max-width: 640px) {
+    .pcNote { display: block; }
     .app { padding: 10px; }
     .grid { grid-template-columns: 1fr; }
     table.cmp { font-size: .8rem; }
@@ -79,6 +81,7 @@
     <h2>まずはサンプルで試す</h2>
     <p><button id="trySample" type="button">サンプルの CSV で試す</button>
       <span class="hint">　サンプルの CSV（架空のデータ）をダウンロード：<a href="sample/sample-utf8.csv" download>UTF-8 版</a>、<a href="sample/sample-sjis.csv" download>Shift_JIS 版</a></span></p>
+    <p class="pcNote" id="pcNote">スマートフォンでご覧の方へ：スマートフォンでもサンプルを表示できるように作っていますが、実機では確かめていません。動作を確かめた環境は PC（Windows 11 の Microsoft Edge）で、スマートフォンでの印刷（PDF に保存）は確かめていません。あとで PC で開けるよう、URL をコピーできます。<br><button class="sub" id="copyUrl" type="button">このページの URL をコピー</button><span id="copyDone" class="hint" aria-live="polite"></span></p>
     <ol class="steps">
       <li>「サンプルの CSV で試す」を押します（架空の取引先3社の明細を読み込みます）。</li>
       <li>このページの下に請求書の見本が出ます。発行者名などは「1. 発行者の情報」で書き換えられます。</li>
@@ -598,6 +601,12 @@ ${inv.note ? `<p class="small">${esc(inv.note)}</p>` : ""}
     rows = p.rows; lineNos = p.lineNos;
     normalize(); update();
     $("previewHead").scrollIntoView({ block: "start" });
+  });
+  // URL をコピー：スマートフォンで来た人が、あとで PC で開けるようにする。端末のクリップボードにこのページの URL を書くだけで、外部とは通信しない
+  $("copyUrl").addEventListener("click", async () => {
+    const url = "https://aiventure-lab.github.io/tools/csv-invoice/";
+    try { await navigator.clipboard.writeText(url); $("copyDone").textContent = "　コピーしました。PC のブラウザに貼り付けて開いてください。"; }
+    catch (e) { $("copyDone").textContent = "　コピーできませんでした。PC でこの URL を開いてください：" + url; }
   });
   $("print").addEventListener("click", () => window.print());
   // 設定の保存と読み込み（ファイルで行う。ブラウザの保存領域やサーバーには置かない）

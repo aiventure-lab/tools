@@ -216,7 +216,13 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("csv-invoice：Cookie・保存領域を使わない", /document\.cookie|localStorage|sessionStorage|indexedDB/.test(inv), false);
   // スマートフォン：幅の狭い画面で入力欄を1列にし、請求書の見本を横スクロールにする
   check("csv-invoice：viewport の指定", inv.includes('<meta name="viewport" content="width=device-width, initial-scale=1">'), true);
-  check("csv-invoice：狭い画面の表示の指定", /@media screen and \(max-width: 640px\)[\s\S]*?\.grid \{ grid-template-columns: 1fr; \}[\s\S]*?#preview \{ overflow-x: auto; \}/.test(inv), true);
+  // 2026-12-24（T099）：スマートフォンで来た人への案内。幅の狭い画面だけに出し、試す欄のボタンの段落と手順の間に1つだけ。
+  // 動作環境はページ下の文と同じ事実（Windows 11 の Microsoft Edge、スマートフォンの印刷は未確認）だけを書く。URL のコピーは端末の中だけで、送信しない
+  check("csv-invoice：スマートフォン向けの案内は試す欄に1つだけ（ボタンの段落と手順の間）", /Shift_JIS 版<\/a><\/span><\/p>\n {4}<p class="pcNote" id="pcNote">スマートフォンでご覧の方へ：[^\n]*<button class="sub" id="copyUrl" type="button">このページの URL をコピー<\/button><span id="copyDone" class="hint" aria-live="polite"><\/span><\/p>\n {4}<ol class="steps">/.test(inv) && inv.split('id="pcNote"').length - 1 === 1, true);
+  check("csv-invoice：スマートフォン向けの案内は PC では隠し、狭い画面だけに出す", /\n {2}\.pcNote \{ display: none;[^\n]*\}\n {2}@media screen and \(max-width: 640px\) \{\n {4}\.pcNote \{ display: block; \}/.test(inv), true);
+  check("csv-invoice：スマートフォン向けの案内の動作環境はページ下の文と同じ事実", inv.includes("動作を確かめた環境は PC（Windows 11 の Microsoft Edge）で、スマートフォンでの印刷（PDF に保存）は確かめていません。") && inv.includes("動作を確かめた環境は Windows 11 の Microsoft Edge です。スマートフォンでは画面の幅に合わせて表示しますが、印刷（PDF に保存）は確かめていません。"), true);
+  check("csv-invoice：URL のコピーは自サイトのこのページの URL だけをクリップボードに書く", inv.split("navigator.clipboard").length - 1 === 1 && inv.includes('const url = "' + BASE + 'csv-invoice/";\n    try { await navigator.clipboard.writeText(url);') && !/clipboard\.read|navigator\.share/.test(inv), true);
+  check("csv-invoice：狭い画面の表示の指定",/@media screen and \(max-width: 640px\)[\s\S]*?\.grid \{ grid-template-columns: 1fr; \}[\s\S]*?#preview \{ overflow-x: auto; \}/.test(inv), true);
 
   // サンプルで試す：ボタンとダウンロードのリンクがあり、埋め込んだサンプルがファイルと同じ中身であること
   check("csv-invoice：サンプルで試すボタン", inv.includes('<button id="trySample" type="button">'), true);
