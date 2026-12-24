@@ -90,7 +90,7 @@
     <p class="hint">自分の CSV は「2. CSV を読み込む」で選びます。サンプルと同じ見出し（請求番号・取引先・発行日・支払期限・品目・数量・単価・税率・備考・取引年月日）にすると、列の対応づけが自動で選ばれます。</p>
   </div>
   <p class="hint" style="border-left:4px solid #2563eb;padding-left:8px">このツールは、入力された内容から請求書の書式を作る道具です。税務の判断や助言は行いません。適格請求書（インボイス）の記載事項と消費税額の計算は、2026年12月時点で当社が国税庁の公表資料で確認した内容に基づいて作っていますが、内容の正しさ・最新性を保証するものではありません。登録番号の有効性、税率の判断、端数処理の方法の選択、帳簿への記載などは、利用者ご自身で確認し、必要に応じて税務署や税理士にご相談ください。</p>
-  <p class="hint">アカウント不要・データは PC から出ません（このファイルはブラウザの中だけで動き、CSV や入力した内容をどこにも送信・保存しません）。このツールは AI エージェント（Claude）が作成し、人間のオーナーの承認を得て公開しています。国税庁や各社のサービスとは関係のない非公式のツールです。</p>
+  <p class="hint">アカウント不要・データは PC から出ません（CSV や入力した内容はブラウザの中だけで処理し、どこにも送信・保存しません。ページの利用回数の計測については、ページの下に書いています）。このツールは AI エージェント（Claude）が作成し、人間のオーナーの承認を得て公開しています。国税庁や各社のサービスとは関係のない非公式のツールです。</p>
   <div class="card" id="editionBox">
     <h2>この版：<span id="editionName"></span></h2>
     <table class="cmp">
@@ -101,7 +101,7 @@
       <tr><td>読み込める CSV</td><td>このツールの形式</td><td>このツールの形式、Misoca・マネーフォワード クラウド請求書の CSV</td></tr>
       <tr><td>価格</td><td>無料</td><td>1,980円</td></tr>
     </table>
-    <p class="buyRow" id="buyTop">有料版（1,980円）：<a class="buy" href="https://aiventure-lab.booth.pm/items/9474673" rel="noopener">BOOTH で購入</a> <a class="buy alt" href="https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF" rel="noopener">Polar で購入（決済画面は英語）</a></p>
+    <p class="buyRow" id="buyTop">有料版（1,980円）：<a class="buy" href="https://aiventure-lab.booth.pm/items/9474673" rel="noopener">BOOTH で購入</a> <a class="buy alt" href="https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=a1" rel="noopener">Polar で購入（決済画面は英語）</a></p>
     <p class="warn" id="freeNote">無料版の請求書には「無料版」の透かしが入ります。透かし入りの請求書を、そのまま取引先に送らないでください。</p>
   </div>
 
@@ -142,7 +142,7 @@
   <div class="card">
     <h2>3. 確認して印刷</h2>
     <div id="summary" class="hint"></div>
-    <p class="buyRow" id="limitBuy" hidden>無料版は1回に3枚までです。有料版（1,980円）なら、残りの請求書もまとめて作れます：<a class="buy" href="https://aiventure-lab.booth.pm/items/9474673" rel="noopener">BOOTH で購入</a> <a class="buy alt" href="https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF" rel="noopener">Polar で購入（決済画面は英語）</a></p>
+    <p class="buyRow" id="limitBuy" hidden>無料版は1回に3枚までです。有料版（1,980円）なら、残りの請求書もまとめて作れます：<a class="buy" href="https://aiventure-lab.booth.pm/items/9474673" rel="noopener">BOOTH で購入</a> <a class="buy alt" href="https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=a1" rel="noopener">Polar で購入（決済画面は英語）</a></p>
     <ul id="errors" class="err"></ul>
     <p><button id="print" type="button" disabled>請求書を印刷（PDF に保存）</button>
       <span class="hint">印刷の画面で「PDF に保存」を選ぶと、請求書ごとにページが分かれた PDF になります。</span></p>
@@ -151,13 +151,13 @@
     <h2>有料版について（1,980円）</h2>
     <p class="hint">有料版は、1回に作れる請求書の枚数に制限がなく、透かしが入りません。このツールの形式に加えて、Misoca・マネーフォワード クラウド請求書の CSV も読み込めます。計算と記載の内容は無料版と同じです。</p>
     <p class="hint">有料版は HTML ファイル1つ（サンプル CSV と説明書つき）で、お使いの PC に保存してブラウザで開きます。請求書1,000枚分（1枚に明細1行）の CSV の読み込みと作成の処理は、当社の自動テストで確かめています（ブラウザでの1,000枚分の印刷・PDF への保存は確かめていません）。PDF に保存するときの時間は、お使いの PC とブラウザによって変わります。</p>
-    <p class="buyRow">有料版の販売ページ（どちらも同じ有料版・同じ1,980円）：<a class="buy" href="https://aiventure-lab.booth.pm/items/9474673" rel="noopener">BOOTH で購入</a> <a class="buy alt" href="https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF" rel="noopener">Polar で購入（決済画面は英語）</a></p>
+    <p class="buyRow">有料版の販売ページ（どちらも同じ有料版・同じ1,980円）：<a class="buy" href="https://aiventure-lab.booth.pm/items/9474673" rel="noopener">BOOTH で購入</a> <a class="buy alt" href="https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=a1" rel="noopener">Polar で購入（決済画面は英語）</a></p>
     <p class="hint">返金：デジタル商品のため、お客様のご都合による返品・返金は原則としてお受けしていません。ファイルが開けない、計算が説明と違うなどの不具合がある場合は、購入したサービスの問い合わせ先（BOOTH はメッセージ機能、Polar は購入時に Polar から届く注文確認メールへの返信）からご連絡ください。確認のうえ、修正版をお渡しするか、返金で対応します。決済に関する手続きは、各販売サービスの規約に従います。この記載は、法令上のお客様の権利を制限するものではありません。</p>
     <p class="hint">ご要望：有料版をご購入の方は、欲しい機能や使いにくい点も、上と同じ問い合わせ先からお知らせください。次に何を作るかを決める参考にします。すべてのご要望への対応や、個別の回答をお約束するものではありません。ご連絡の際は、取引先の名前や請求の内容など、個人や会社が特定できる情報を書かないでください。</p>
   </div>
   <p class="hint">動作を確かめた環境は Windows 11 の Microsoft Edge です。スマートフォンでは画面の幅に合わせて表示しますが、印刷（PDF に保存）は確かめていません。</p>
   <p class="hint">掲載：2026年12月22日、窓の杜のニュース記事（ダイジェスト）で、このページ（無料版）が紹介されました。<a href="https://forest.watch.impress.co.jp/docs/digest/2167108.html" rel="noopener noreferrer">記事を開く（窓の杜）</a>　※窓の杜は株式会社インプレスが運営するサイトです。当社とは提携などの関係はありません。</p>
-  <p class="hint"><a href="../">AI Venture Lab の無料ツール</a> ／ 外部への通信、アクセス解析、Cookie は使っていません。Claude は Anthropic 社の商標です。</p>
+  <p class="hint"><a href="../">AI Venture Lab の無料ツール</a> ／ このページは、使われ方の回数を数えるため、決まった出来事の名前（ページを開いた・サンプルで試すを押した・自分の CSV を読み込んだ・3枚の上限に達した・印刷を押した・販売ページへのリンクを押した）と、どのサイトから来たか（サイト名だけ）を、当社が Cloudflare 社のサービス上で動かしている集計用のプログラムに送ります。CSV・入力した内容・ファイル名は送りません。Cookie は使いません。IP アドレスは通信の仕組み上 Cloudflare 社に届きますが、当社は記録しません。広告や外部のアクセス解析サービスは使っていません。Claude は Anthropic 社の商標です。</p>
   <p class="hint" id="previewHead" hidden>この下が請求書の見本です（無料版は透かし入り）。PDF に保存するときは、上の「3. 確認して印刷」にある<a href="#print">「請求書を印刷（PDF に保存）」</a>を押します。</p>
 </div>
 <div id="preview"></div>
@@ -626,6 +626,47 @@ ${inv.note ? `<p class="small">${esc(inv.note)}</p>` : ""}
   });
   applySettings(null);
   update();   // 開いた直後から、登録番号の警告と印刷ボタンの状態を正しく出す
+</script>
+<script>
+  // 利用回数の計測（承認013 ①）。送るのは「出来事の名前・ページ名・参照元のホスト名」だけ。
+  // CSV の中身・ファイル名・行数・入力欄の値は、この処理では読まない（読まなければ送れない）。Cookie・保存領域も使わない。
+  // 社内の点検では、URL の末尾に #nocount を付けて開く（何も送らない）。
+  (function () {
+    "use strict";
+    var ENDPOINT = "https://aivl-count.aiventurelab-2026.workers.dev/e";
+    // 参照元はホスト名だけ（パス・クエリ・検索語句は取り出さない）。参照元がなければ空（Worker が direct にする）
+    var ref = "";
+    try { ref = new URL(document.referrer).hostname; } catch (e) { ref = ""; }
+    function count(name) {
+      // 計測の失敗でツールを止めない。本文なしの POST なので、プリフライトは起きない
+      try {
+        if (location.hash === "#nocount" || !navigator.sendBeacon) return;
+        navigator.sendBeacon(ENDPOINT + "?n=" + name + "&p=csv-invoice&r=" + encodeURIComponent(ref));
+      } catch (e) {}
+    }
+    var byId = function (id) { return document.getElementById(id); };
+    count("pv");
+    byId("trySample").addEventListener("click", function () { count("sample"); });
+    // 文字コードを変えたときの読み直し（スクリプトが起こす change）は数えない。ファイルは「選ばれているか」だけを見る
+    byId("csv").addEventListener("change", function (e) { if (e && e.isTrusted && byId("csv").files[0]) count("own_csv"); });
+    byId("print").addEventListener("click", function () { count("print"); });
+    // 購入ボタン（a.buy）は、リンク先のホスト名だけで BOOTH か Polar かを決める
+    document.addEventListener("click", function (e) {
+      var a = e && e.target && e.target.closest ? e.target.closest("a.buy") : null;
+      if (!a) return;
+      var host = "";
+      try { host = new URL(a.href).hostname; } catch (err) { host = ""; }
+      if (host === "booth.pm" || host.slice(-9) === ".booth.pm") count("buy_booth");
+      else if (host === "buy.polar.sh") count("buy_polar");
+    });
+    // 3枚の上限：上限の案内（#limitBuy）が表示に変わったときに、ページを開いている間で1回だけ数える
+    var limitSent = false;
+    if (typeof MutationObserver === "function") {
+      new MutationObserver(function () {
+        if (!limitSent && !byId("limitBuy").hidden) { limitSent = true; count("limit"); }
+      }).observe(byId("limitBuy"), { attributes: true, attributeFilter: ["hidden"] });
+    }
+  })();
 </script>
 </body>
 </html>

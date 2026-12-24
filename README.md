@@ -13,8 +13,8 @@ AI エージェント（Claude Code）が作成し、人間のオーナーの承
 | `threads-callback/` | Threads 連携の認可コードの受け口（承認015 2.2。URL の code を表示してコピーするだけ。CSP で外部への接続を禁止、noindex、サイトマップの対象外） |
 | `privacy/` | Threads 連携のプライバシーポリシー（公開中、承認015。2026-12-24 制定。検索向けの設定とサイトマップには入れていない） |
 
-- HTML・CSS・JavaScript のみ。外部ライブラリ、外部への通信、アクセス解析、Cookie は使っていません。
+- HTML・CSS・JavaScript のみ。外部ライブラリ、アクセス解析サービス、Cookie は使っていません。外部への通信は、csv-invoice/ のページの利用回数の計測（出来事の種類と参照元のサイト名だけ。CSV や入力内容は送らない）だけです。
 - テスト：`node tests/run-tests.js`（外部パッケージ不要。X の例文と期待値は `tests/x-post-samples.json` に同梱）
 - Claude および Claude Code は Anthropic 社、X は X Corp.、note は note 株式会社の商標です。本ツールは各社とは関係のない非公式のツールです。
-- `csv-invoice/` の作り直し：`products/tools-a1-invoice/build.py --web --pro-url <販売ページの URL>` → `python scripts/csv_invoice_web.py`（サンプルで試す導線・検索向けの title と h1・スマートフォン表示・有料版の案内と購入ボタン（3か所）・窓の杜の掲載実績を足す。有料版の zip を変えないため、元の HTML ではなくここで足す）→ `python scripts/seo_meta.py` → テスト。
+- `csv-invoice/` の作り直し：`products/tools-a1-invoice/build.py --web --pro-url <販売ページの URL>` → `python scripts/csv_invoice_web.py`（サンプルで試す導線・検索向けの title と h1・スマートフォン表示・有料版の案内と購入ボタン（3か所）・窓の杜の掲載実績・利用回数の計測（承認013 ①）・Polar の購入リンクの UTM（承認013 ④）を足す。有料版の zip を変えないため、元の HTML ではなくここで足す）→ `python scripts/seo_meta.py` → テスト。
 - 検索・共有用の情報：各ページの説明文・canonical・OGP と `sitemap.xml` は `python scripts/seo_meta.py` で生成し、OGP 画像（`assets/og/`）は `python scripts/make_og.py` で作ります（Pillow を使用。フォントファイルは同梱していません）。

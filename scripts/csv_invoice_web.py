@@ -3,6 +3,8 @@
 # - 検索向けの title と h1、スマートフォンの表示、有料版の案内
 # - 購入ボタン（比較表の下・3枚の上限に達したとき・ページ下の3か所。2026-12-23、a1-funnel-review.md 改善案2・4・6・7）
 # - 窓の杜の掲載実績（ページ下の1行。compliance 確認済みの確定文）
+# - 利用回数の計測（承認013 ①。送るのは出来事の名前と参照元のサイト名だけ）と、それに合わせたプライバシーの説明
+# - Polar の購入リンクの UTM（承認013 ④。固定の3語だけ。BOOTH のリンクには付けない）
 # 元の index.html は products/tools-a1-invoice/build.py --web が作る。build.py の元（tools-a1-invoice/index.html）を
 # 直さずにここで足すのは、元を直すと販売中の有料版の zip の中身まで変わり、販売中のファイルとの照合ができなくなるため。
 # 実行の順：build.py --web --pro-url <URL（下の PRO_URL と同じ値。違うと目印が合わず中止する）> → python scripts/csv_invoice_web.py → python scripts/seo_meta.py → node tests/run-tests.js
@@ -20,9 +22,9 @@ PRO_URL = "https://aiventure-lab.booth.pm/items/9474673"
 # 2026-12-23 19:30 に Polar の決済画面（3商品）で支払いボタンが有効と確かめたので、BOOTH と併記する。
 # 価格は「1,980円」（税込・USD は書かない）。Polar が再び決済不可になったら BOOTH だけに戻す
 POLAR_URL = "https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF"
-# Polar のリンクに UTM は付けない。UTM は計測にあたり、事前の承認が必要と compliance が判定したため（2026-12-23、承認申請013 ④で申請中）。
-# 承認されたら、ここで POLAR_URL に UTM を足す（テストも合わせて直す）
-POLAR_BUY_URL = POLAR_URL
+# Polar の購入リンクに UTM を付ける（承認013 ④、2026-12-24 オーナー承認）。値は 013 2章④の固定の3語だけで、利用者を識別する値は入れない。
+# HTML の属性に入れるので & は &amp; にする。BOOTH のリンク（PRO_URL）は 013 ④の対象外なので付けない
+POLAR_BUY_URL = POLAR_URL + "?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=a1"
 # 購入ボタン（上部・上限到達時・下部の3か所で同じもの）。BOOTH を先に置く：Polar の決済画面は日本語に対応していないため
 BUY_BUTTONS = (f'<a class="buy" href="{PRO_URL}" rel="noopener">BOOTH で購入</a> '
                f'<a class="buy alt" href="{POLAR_BUY_URL}" rel="noopener">Polar で購入（決済画面は英語）</a>')
@@ -32,6 +34,23 @@ MADONOMORI = ('  <p class="hint">掲載：2026年12月22日、窓の杜のニュ
               '　※窓の杜は株式会社インプレスが運営するサイトです。当社とは提携などの関係はありません。</p>\n')
 FOOTER = ('  <p class="hint"><a href="../">AI Venture Lab の無料ツール</a> ／ '
           '外部への通信、アクセス解析、Cookie は使っていません。Claude は Anthropic 社の商標です。</p>\n')
+# 利用回数の計測（承認013 ①）。プライバシーの説明は 013 2章の表の確定文（compliance 確定・内容を変えない）。
+# FOOTER は build.py が作る元の文面で、置き換えの目印に使うので変えない
+OLD_NOTICE = '外部への通信、アクセス解析、Cookie は使っていません。'
+NEW_NOTICE = ('このページは、使われ方の回数を数えるため、決まった出来事の名前（ページを開いた・サンプルで試すを押した・'
+              '自分の CSV を読み込んだ・3枚の上限に達した・印刷を押した・販売ページへのリンクを押した）と、'
+              'どのサイトから来たか（サイト名だけ）を、当社が Cloudflare 社のサービス上で動かしている集計用のプログラムに送ります。'
+              'CSV・入力した内容・ファイル名は送りません。Cookie は使いません。'
+              'IP アドレスは通信の仕組み上 Cloudflare 社に届きますが、当社は記録しません。'
+              '広告や外部のアクセス解析サービスは使っていません。')
+OLD_TOP = 'アカウント不要・データは PC から出ません（このファイルはブラウザの中だけで動き、CSV や入力した内容をどこにも送信・保存しません）。'
+NEW_TOP = ('アカウント不要・データは PC から出ません（CSV や入力した内容はブラウザの中だけで処理し、どこにも送信・保存しません。'
+           'ページの利用回数の計測については、ページの下に書いています）。')
+# 13番の目印をフッターの説明の文を含まない2つに分けるための部品（説明の文は14番で変わるため、含めると2回目の実行で目印が合わなくなる）
+FOOTER_HEAD = '  <p class="hint"><a href="../">AI Venture Lab の無料ツール</a> ／ '
+FOOTER_TAIL = 'Claude は Anthropic 社の商標です。</p>\n'
+# 送信のコードは products/aivl-count/page/count-snippet.js の複写（web-tools は別の公開リポジトリなので参照しない）
+COUNT_JS = (ROOT / "scripts" / "csv_invoice_count.js").read_text(encoding="utf-8").replace("\r\n", "\n")
 
 
 def fail(msg):
@@ -146,15 +165,24 @@ def patches(sample_text):
          '    $("limitBuy").hidden = !r.truncated;\n'
          '    $("previewHead").hidden = r.invoices.length === 0;\n'
          '    $("preview").innerHTML = r.invoices.map('),
-        # 13. ページ下：窓の杜の掲載実績（フッターの前）と、見本の直前の案内（サンプルで試したときのスクロール先。印刷はしない）
-        (FOOTER + '</div>\n<div id="preview"></div>',
-         MADONOMORI + FOOTER +
+        # 13a. 窓の杜の掲載実績（フッターの前）。目印にフッターの説明の文を含めない（説明の文は14番で変わるため）
+        (FOOTER_HEAD, MADONOMORI + FOOTER_HEAD),
+        # 13b. 見本の直前の案内（サンプルで試したときのスクロール先。印刷はしない）
+        (FOOTER_TAIL + '</div>\n<div id="preview"></div>',
+         FOOTER_TAIL +
          '  <p class="hint" id="previewHead" hidden>この下が請求書の見本です（無料版は透かし入り）。PDF に保存するときは、上の「3. 確認して印刷」にある<a href="#print">「請求書を印刷（PDF に保存）」</a>を押します。</p>\n'
          '</div>\n<div id="preview"></div>'),
         # 9. サンプルで入れた架空の発行者名を、自分の CSV を読み込んだときに消す（架空の名前のまま本物の請求書を作らないため）
         ('  $("csv").addEventListener("change", async () => {\n',
          '  $("csv").addEventListener("change", async () => {\n'
          '    if ($("s-name").value.trim() === "サンプル発行者（架空）") { $("s-name").value = ""; }\n'),
+        # 14. プライバシーの説明（フッター）：回数の計測を入れたので、013 2章の確定文に変える
+        (FOOTER_HEAD + OLD_NOTICE + FOOTER_TAIL, FOOTER_HEAD + NEW_NOTICE + FOOTER_TAIL),
+        # 15. プライバシーの説明（上部）。元の文は tools-a1-invoice/index.html（有料版と共通）にあるので、元は直さずここで変える
+        (OLD_TOP, NEW_TOP),
+        # 16. 利用回数の計測（承認013 ①）。画面の処理とは別の script にする（テストが画面の処理だけを取り出して動かすため）。
+        #     有料版・配布用の zip には入らない（このスクリプトは公開サイト用のページだけを書き換える）
+        ('</script>\n</body>', '</script>\n<script>\n' + COUNT_JS + '</script>\n</body>'),
     ]
 
 

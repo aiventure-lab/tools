@@ -155,12 +155,21 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
 {
   // 販売ページは BOOTH（2026-12-23）。Polar が再び決済不可になったら BOOTH だけに戻す
   const PRO_URL = "https://aiventure-lab.booth.pm/items/9474673";
-  // 2026-12-23 19:30 に Polar の決済が有効と確かめたので併記する。UTM は計測にあたり承認前のため付けない（compliance 判定 2026-12-23、承認申請013 ④）
+  // 2026-12-23 19:30 に Polar の決済が有効と確かめたので併記する。UTM は承認013 ④（2026-12-24 オーナー承認）の固定の3語だけ
   const POLAR_URL = "https://buy.polar.sh/polar_cl_2zyk44ckbs48rNih0ntvebnFqnSVRtY96vucW4QiDiF";
-  const POLAR_BUY = POLAR_URL;
+  const UTM = "?utm_source=aivl-tools&utm_medium=free-page&utm_campaign=a1";
+  const POLAR_BUY = POLAR_URL + UTM.replace(/&/g, "&amp;"); // HTML の属性での書き方
   const MADO_URL = "https://forest.watch.impress.co.jp/docs/digest/2167108.html";
-  check("csv-invoice：Polar へのリンクは3か所で、どれも UTM なし", inv.split("buy.polar.sh").length - 1 === 3 && inv.split(POLAR_URL + '"').length - 1 === 3, true);
-  check("csv-invoice：UTM などのクエリをどのリンクにも付けない", /utm_|href="https?:\/\/[^"]*\?/.test(inv), false);
+  // 計測のコードは Polar の判定にホスト名 buy.polar.sh を持つので、リンクの数は計測のコードを除いて数える
+  check("csv-invoice：Polar へのリンクは3か所で、どれも 013 ④の UTM 付き", inv.replace(/<script>\n\s*\/\/ 利用回数の計測[\s\S]*?<\/script>/, "").split("buy.polar.sh").length - 1 === 3 && inv.split('href="' + POLAR_BUY + '"').length - 1 === 3 && !inv.includes(POLAR_URL + '"'), true);
+  // UTM（クエリ）が付くのは Polar の3本だけ。BOOTH・掲載記事などほかのリンクには付けない（013 ④の対象外）
+  const queryHrefs = [...inv.matchAll(/href="(https?:\/\/[^"]*\?[^"]*)"/g)].map((m) => m[1]);
+  check("csv-invoice：クエリ付きのリンクは Polar の3本だけ", queryHrefs.length === 3 && queryHrefs.every((h) => h === POLAR_BUY), true);
+  check("csv-invoice：utm_ の語は Polar のリンクの中だけ（3本×3語）", inv.split("utm_").length - 1, 9);
+  check("csv-invoice：BOOTH のリンクに UTM を付けない", inv.includes(PRO_URL + "?"), false);
+  // 異常系：UTM の値は固定の3語だけで、利用者を識別する値や入力値を含まない
+  const utmVals = new URL(POLAR_BUY.replace(/&amp;/g, "&")).searchParams;
+  check("UTM：キーと値は 013 ④の3組だけ", [...utmVals].map(([k, v]) => k + "=" + v).join("&"), "utm_source=aivl-tools&utm_medium=free-page&utm_campaign=a1");
   // 購入ボタン：上部（比較表の下）・上限到達時（集計文の下）・下部（有料版の案内）の3か所。どれも BOOTH が先、Polar が後で、Polar は英語の画面と添える
   const BUTTONS = `<a class="buy" href="${PRO_URL}" rel="noopener">BOOTH で購入</a> <a class="buy alt" href="${POLAR_BUY}" rel="noopener">Polar で購入（決済画面は英語）</a>`;
   check("csv-invoice：購入ボタンが3か所（同じ並び）", inv.split(BUTTONS).length - 1, 3);
@@ -171,9 +180,9 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("csv-invoice：上部の購入ボタンは比較表のすぐ下で、入力欄より上", at('class="cmp"') < at('id="buyTop"') && at('id="buyTop"') < at("<h2>1. 発行者の情報"), true);
   check("csv-invoice：上限到達時の購入ボタンは集計文のすぐ下で、最初は隠す", /<div id="summary" class="hint"><\/div>\n {4}<p class="buyRow" id="limitBuy" hidden>/.test(inv), true);
   check("csv-invoice：下部の購入ボタンは有料版の案内の中", at('id="proLink"') < at('<p class="buyRow">有料版の販売ページ') && at('<p class="buyRow">有料版の販売ページ') < at("返金："), true);
-  // 購入ボタン（class="buy"）の行き先は BOOTH と Polar（UTM なし）だけ
+  // 購入ボタン（class="buy"）の行き先は BOOTH と Polar（UTM 付き）だけ
   const buyHrefs = [...inv.matchAll(/<a class="buy[^"]*" href="([^"]+)"/g)].map((m) => m[1]);
-  check("csv-invoice：購入ボタンの行き先は BOOTH と Polar（UTM なし）だけ", buyHrefs.length === 6 && buyHrefs.every((h, i) => h === (i % 2 ? POLAR_BUY : PRO_URL)), true);
+  check("csv-invoice：購入ボタンの行き先は BOOTH と Polar（UTM 付き）だけ", buyHrefs.length === 6 && buyHrefs.every((h, i) => h === (i % 2 ? POLAR_BUY : PRO_URL)), true);
   // 返金の文は compliance の確定文（2026-12-23）と一字も違わないこと
   check("csv-invoice：返金の方針（compliance の確定文）", inv.includes('<p class="hint">返金：デジタル商品のため、お客様のご都合による返品・返金は原則としてお受けしていません。ファイルが開けない、計算が説明と違うなどの不具合がある場合は、購入したサービスの問い合わせ先（BOOTH はメッセージ機能、Polar は購入時に Polar から届く注文確認メールへの返信）からご連絡ください。確認のうえ、修正版をお渡しするか、返金で対応します。決済に関する手続きは、各販売サービスの規約に従います。この記載は、法令上のお客様の権利を制限するものではありません。</p>'), true);
   // ご要望の受付（T046、compliance 2026-12-24）：返金の段落のすぐ次に1段落だけ。窓口は増やさない（新しいリンクやメールアドレスを足さない）
@@ -211,8 +220,16 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   // 外部への通信なし：外に向くリンク・読み込みは、canonical・OGP（自サイト）と販売ページだけ
   const ext = [...inv.matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && u !== PRO_URL && u !== POLAR_BUY && u !== MADO_URL);
   check("csv-invoice：自サイト・販売ページ・掲載記事以外の外部 URL がない", ext.join(" "), "");
-  // ページを開いても外に通信しない：送信の API・外部の画像や埋め込みがない（計測は承認申請中のため入れない）
-  check("csv-invoice：外部への送信の処理がない", /sendBeacon|new Image\(|WebSocket|EventSource|<iframe|<img[^>]+src="https?:|url\(\s*["']?https?:/.test(inv), false);
+  // 外部への通信は、利用回数の計測（承認013 ①）の Worker 1つだけ。計測のコードを除いた残りには、送信の処理が1つもないこと
+  const COUNT_ENDPOINT = "https://aivl-count.aiventurelab-2026.workers.dev/e";
+  const countSrc = (inv.match(/<script>\n(\s*\/\/ 利用回数の計測[\s\S]*?)<\/script>/) || [])[1] || "";
+  check("計測：コードがページに1つだけあり、scripts/csv_invoice_count.js と同じ", inv.split("// 利用回数の計測").length - 1 === 1 && countSrc.length > 0 && countSrc === fs.readFileSync(path.join(root, "scripts/csv_invoice_count.js"), "utf8").replace(/\r\n/g, "\n"), true);
+  check("計測：scripts/csv_invoice_count.js は products/aivl-count/page/count-snippet.js の複写（手元にあるときだけ）", (() => { const p = path.join(root, "..", "aivl-count", "page", "count-snippet.js"); return !fs.existsSync(p) || fs.readFileSync(p, "utf8").replace(/\r\n/g, "\n") === countSrc; })(), true);
+  check("計測：画面の処理とは別の script で、body の最後にある", /<\/script>\n<script>\n\s*\/\/ 利用回数の計測[\s\S]*?<\/script>\n<\/body>/.test(inv), true);
+  check("csv-invoice：計測のコード以外に、外部への送信の処理がない", /sendBeacon|new Image\(|WebSocket|EventSource|<iframe|<img[^>]+src="https?:|url\(\s*["']?https?:/.test(inv.replace(countSrc, "")), false);
+  check("計測：送信は sendBeacon の1か所だけ", countSrc.split("sendBeacon(").length - 1, 1);
+  check("計測：送り先は計測の Worker の1つだけ", (countSrc.match(/https?:\/\/[^"'\s]+/g) || []).join(","), COUNT_ENDPOINT);
+  check("計測：Cookie・保存領域・入力値・ファイルの名前や中身に触れない", /document\.cookie|localStorage|sessionStorage|indexedDB|\bfetch\(|XMLHttpRequest|\.value\b|\.name\b|\.size\b|textContent|innerHTML|arrayBuffer|\.text\(/.test(countSrc), false);
   check("csv-invoice：Cookie・保存領域を使わない", /document\.cookie|localStorage|sessionStorage|indexedDB/.test(inv), false);
   // スマートフォン：幅の狭い画面で入力欄を1列にし、請求書の見本を横スクロールにする
   check("csv-invoice：viewport の指定", inv.includes('<meta name="viewport" content="width=device-width, initial-scale=1">'), true);
@@ -327,6 +344,65 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
     return fire("csv", "change");
   }).then(() => check("画面：読み込みに失敗したら購入ボタンと見本の案内を隠す", document.getElementById("limitBuy").hidden === true && document.getElementById("previewHead").hidden === true, true));
   pending.push(afterOwn);
+
+  // 利用回数の計測：偽物の document・navigator で送信のコードを動かす
+  const POLAR_HREF = POLAR_URL + UTM; // ブラウザの a.href は &amp; を & に戻した値になる
+  const runCount = ({ hash = "", referrer = "", beacon = true } = {}) => {
+    const sent = [], cels = {}, docL = {}, st = { mo: null };
+    const mk = (id) => ({ id, hidden: id === "limitBuy", value: "", files: [], listeners: {}, addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); } });
+    const doc = { referrer, getElementById: (id) => cels[id] || (cels[id] = mk(id)), addEventListener(t, fn) { (docL[t] = docL[t] || []).push(fn); } };
+    class MO { constructor(cb) { this.cb = cb; st.mo = this; } observe() {} }
+    const nav = beacon ? { sendBeacon(...a) { sent.push(a); return true; } } : {};
+    new Function("document", "navigator", "location", "URL", "MutationObserver", countSrc)(doc, nav, { hash }, URL, MO);
+    const fireC = (id, type, ev) => (cels[id].listeners[type] || []).forEach((fn) => fn(ev));
+    const buy = (href) => (docL.click || []).forEach((fn) => fn({ target: { closest: (s) => (s === "a.buy" ? { href } : null) } }));
+    return { sent, cels, st, fireC, buy, urls: () => sent.map((a) => a[0]) };
+  };
+  const all = (c) => {
+    c.fireC("trySample", "click", {});
+    // 入力欄の値と同じ形の秘密の値を置いても、送る値に出ないこと
+    c.cels.csv.files = [{ name: "取引先一覧_秘密.csv", size: 98765, text: async () => "請求番号,取引先\nINV-1,株式会社ヒミツ" }]; c.cels.csv.value = "C:\\fakepath\\取引先一覧_秘密.csv";
+    c.fireC("csv", "change", { isTrusted: true });
+    c.fireC("csv", "change", { isTrusted: false }); // 文字コードを変えたときの読み直しは数えない
+    c.fireC("print", "click", {});
+    c.buy(PRO_URL); c.buy(POLAR_HREF); c.buy("https://example.com/"); c.buy("not a url");
+    c.cels.limitBuy.hidden = false; c.st.mo.cb(); c.st.mo.cb();
+    return c;
+  };
+  const cnt = all(runCount({ referrer: "https://forest.watch.impress.co.jp/docs/digest/2167108.html?q=secret" }));
+  const tail = "&p=csv-invoice&r=forest.watch.impress.co.jp";
+  check("計測：決まった出来事を1回ずつ、決まった形の URL で送る", cnt.urls().join(" "), ["pv", "sample", "own_csv", "print", "buy_booth", "buy_polar", "limit"].map((n) => `${COUNT_ENDPOINT}?n=${n}${tail}`).join(" "));
+  check("計測：本文を付けない（sendBeacon の引数は URL だけ）", cnt.sent.every((a) => a.length === 1), true);
+  check("計測：CSV・ファイル名・入力値・参照元のパスや検索語句を送らない", /秘密|ヒミツ|INV-|fakepath|98765|secret|2167108|\.csv|%|utm_/.test(cnt.urls().join(" ")), false);
+  check("計測：送る URL のキーは n・p・r の3つだけ", cnt.urls().every((u) => [...new URL(u).searchParams.keys()].join(",") === "n,p,r"), true);
+  check("計測：触れる要素は4つだけ（入力欄に触れない）", Object.keys(runCount().cels).sort().join(","), "csv,limitBuy,print,trySample");
+  check("計測：#nocount では何も送らない", all(runCount({ hash: "#nocount" })).sent.length, 0);
+  check("計測：ファイルが選ばれていない change は数えない", (() => { const c = runCount(); c.fireC("csv", "change", { isTrusted: true }); return c.urls().length; })(), 1);
+  check("計測：参照元がなければ空で送る", runCount().urls().join(" "), `${COUNT_ENDPOINT}?n=pv&p=csv-invoice&r=`);
+  check("計測：参照元が URL として読めなければ空で送る", runCount({ referrer: "::bad::" }).urls().join(" "), `${COUNT_ENDPOINT}?n=pv&p=csv-invoice&r=`);
+  check("計測：sendBeacon のないブラウザでも止まらず、何も送らない", (() => { try { all(runCount({ beacon: false })); return true; } catch (e) { return false; } })(), true);
+
+  // プライバシーの説明（013 2章の確定文）。古い文が残っていないこと
+  check("計測：上部の説明（確定文）", inv.includes("アカウント不要・データは PC から出ません（CSV や入力した内容はブラウザの中だけで処理し、どこにも送信・保存しません。ページの利用回数の計測については、ページの下に書いています）。") && !inv.includes("このファイルはブラウザの中だけで動き"), true);
+  check("計測：フッターの説明（確定文）", inv.includes("／ このページは、使われ方の回数を数えるため、決まった出来事の名前（ページを開いた・サンプルで試すを押した・自分の CSV を読み込んだ・3枚の上限に達した・印刷を押した・販売ページへのリンクを押した）と、どのサイトから来たか（サイト名だけ）を、当社が Cloudflare 社のサービス上で動かしている集計用のプログラムに送ります。CSV・入力した内容・ファイル名は送りません。Cookie は使いません。IP アドレスは通信の仕組み上 Cloudflare 社に届きますが、当社は記録しません。広告や外部のアクセス解析サービスは使っていません。Claude は Anthropic 社の商標です。</p>") && !inv.includes("外部への通信、アクセス解析、Cookie は使っていません。"), true);
+  check("計測：トップページの説明（確定文）", fs.readFileSync(path.join(root, "index.html"), "utf8").includes("このページでは、外部への通信、アクセス解析、Cookie は使っていません（csv-invoice のページだけ、利用回数の計測があります）。"), true);
+  const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  check("計測：README の説明（確定文）", readme.includes("外部ライブラリ、アクセス解析サービス、Cookie は使っていません。外部への通信は、csv-invoice/ のページの利用回数の計測（出来事の種類と参照元のサイト名だけ。CSV や入力内容は送らない）だけです。") && !readme.includes("外部ライブラリ、外部への通信、アクセス解析、Cookie は使っていません。"), true);
+  // 計測は csv-invoice の1ページだけ。ほかのページには送信のコードも送り先もないこと
+  for (const pg of ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "privacy/", "threads-callback/"]) {
+    const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
+    check(`${pg || "トップ"}：計測のコードがない`, /sendBeacon|aivl-count|workers\.dev/.test(h), false);
+  }
+  for (const js of ["note-fee/calc.js", "x-count/count.js", "md-to-note/convert.js", "fee-compare/compare.js", "note-header/layout.js"]) {
+    const p = path.join(root, js);
+    if (fs.existsSync(p)) check(`${js}：計測のコードがない`, /sendBeacon|aivl-count|workers\.dev/.test(fs.readFileSync(p, "utf8")), false);
+  }
+  // 有料版・配布版（別のフォルダ。公開リポジトリには含まれないので、手元にあるときだけ確かめる）
+  const a1 = path.join(root, "..", "tools-a1-invoice");
+  for (const f of ["index.html", "core.js", "dist/pro/csv-invoice-maker.html", "dist/free/csv-invoice-maker.html"]) {
+    const p = path.join(a1, f);
+    if (fs.existsSync(p)) check(`有料版・配布版 ${f}：計測のコードがない`, /sendBeacon|aivl-count|workers\.dev/.test(fs.readFileSync(p, "utf8")), false);
+  }
 }
 
 // 9. Threads 連携の認可コードの受け口（承認015 2.2）：外部への通信をしない・コードだけを表示する・検索に出さない
