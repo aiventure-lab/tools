@@ -101,7 +101,7 @@ check("縦方向に収まる", items.every((it) => it.y >= 0 && it.y + it.size <
 const BASE = "https://aiventure-lab.github.io/tools/";
 const root = path.join(__dirname, "..");
 const sitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
-const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "csv-invoice/"];
+const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "csv-invoice/", "invoice-tax-check/"];
 check("サイトマップのページ数", (sitemap.match(/<loc>/g) || []).length, pages.length);
 for (const pg of pages) {
   const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
@@ -131,7 +131,7 @@ for (const pg of pages) {
 
 // 9. note 記事へのリンク：有料記事には「有料」と明記し、各ツールに無料で読める記事か有料の表示があること
 const PAID = ["nc194141997a1", "n3329f17c8cf4", "n3385179b8cf4", "n0f921917ffb4", "n1b9b9bd1fae9"];
-for (const pg of ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/"]) {
+for (const pg of ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "invoice-tax-check/"]) {
   const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
   const name = pg || "トップ";
   // 有料記事のリンクは、同じ行に「有料」の表示があること（利用者が知らずに有料ページへ移らないように）
@@ -389,11 +389,11 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
   check("計測：README の説明（確定文）", readme.includes("外部ライブラリ、アクセス解析サービス、Cookie は使っていません。外部への通信は、csv-invoice/ のページの利用回数の計測（出来事の種類と参照元のサイト名だけ。CSV や入力内容は送らない）だけです。") && !readme.includes("外部ライブラリ、外部への通信、アクセス解析、Cookie は使っていません。"), true);
   // 計測は csv-invoice の1ページだけ。ほかのページには送信のコードも送り先もないこと
-  for (const pg of ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "privacy/", "threads-callback/"]) {
+  for (const pg of ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "privacy/", "threads-callback/", "invoice-tax-check/"]) {
     const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
     check(`${pg || "トップ"}：計測のコードがない`, /sendBeacon|aivl-count|workers\.dev/.test(h), false);
   }
-  for (const js of ["note-fee/calc.js", "x-count/count.js", "md-to-note/convert.js", "fee-compare/compare.js", "note-header/layout.js"]) {
+  for (const js of ["note-fee/calc.js", "x-count/count.js", "md-to-note/convert.js", "fee-compare/compare.js", "note-header/layout.js", "invoice-tax-check/check.js"]) {
     const p = path.join(root, js);
     if (fs.existsSync(p)) check(`${js}：計測のコードがない`, /sendBeacon|aivl-count|workers\.dev/.test(fs.readFileSync(p, "utf8")), false);
   }
@@ -428,6 +428,139 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("プライバシーポリシー：外部の読み込みがない", /<(script|img|iframe)\b/i.test(pv) || /<link[^>]+href="https?:/i.test(pv), false);
   check("プライバシーポリシー：外部へのリンクは問い合わせ先の BOOTH だけ", (pv.match(/<a [^>]*href="https?:\/\/[^"]+"/g) || []).every((a) => a.includes('href="https://aiventure-lab.booth.pm/"')), true);
   check("プライバシーポリシー：未記入の欄がない", /【[^】]*】/.test(pv), false);
+}
+
+// 12. インボイスの消費税 端数処理の検算（invoice-tax-check/）：csv-invoice と同じ計算・送信なし・税務の助言をしない旨
+{
+  const T = require("../invoice-tax-check/check.js");
+  const tc = fs.readFileSync(path.join(root, "invoice-tax-check/index.html"), "utf8");
+  // csv-invoice のページに埋め込まれた中核の処理（公開中の計算そのもの）と比べる
+  const invPage = fs.readFileSync(path.join(root, "csv-invoice/index.html"), "utf8");
+  const coreSrc2 = (invPage.match(/<script>\n(\/\/ CSV 一括請求書メーカー[\s\S]*?)<\/script>/) || [])[1] || "";
+  const m2 = { exports: {} };
+  new Function("module", coreSrc2)(m2);
+  const C2 = m2.exports;
+  for (const fn of ["toNumber", "parseTaxRate", "roundBy", "computeTotals"]) {
+    check(`端数検算：${fn} の文面が csv-invoice と同じ`, typeof C2[fn] === "function" && T[fn].toString() === C2[fn].toString(), true);
+  }
+  // 元の core.js（公開リポジトリには含まれないので、手元にあるときだけ確かめる）
+  const corePath = path.join(root, "..", "tools-a1-invoice", "core.js");
+  check("端数検算：core.js とも同じ文面（手元にあるときだけ）", !fs.existsSync(corePath) || ["toNumber", "parseTaxRate", "roundBy", "computeTotals"].every((fn) => require(corePath)[fn].toString() === T[fn].toString()), true);
+
+  // 正常系：例の明細（1円未満の端数・8%と10%の混在・値引きの行）。手計算の期待値と比べる
+  const SAMPLE = (tc.match(/const SAMPLE = (".*");\n/) || [])[1];
+  const sample = SAMPLE ? JSON.parse(SAMPLE) : "";
+  const s1 = T.checkInvoice(sample, { stated: { 10: "652", 8: "114" } });
+  const r10 = s1.ok && s1.rates.find((r) => r.rate === 10), r8 = s1.ok && s1.rates.find((r) => r.rate === 8);
+  check("端数検算：例は見出しを除いて6行", s1.ok && s1.lines.length === 6 && s1.skipped.join() === "1", true);
+  check("端数検算：10%の合計（1,234＋2,345＋3,456−500）", r10 && r10.base, 6535);
+  check("端数検算：10% 税率ごとに1回（653.5 → 切り捨て653・四捨五入654・切り上げ654）", r10 && [r10.once.floor, r10.once.round, r10.once.ceil].join(), "653,654,654");
+  check("端数検算：10% 明細ごとの合計（参考：652・654・655）", r10 && [r10.perLine.floor, r10.perLine.round, r10.perLine.ceil].join(), "652,654,655");
+  check("端数検算：10% 記載652は明細ごとの切り捨てと一致（差 −1円）", r10 && r10.verdict.kind === "perLine" && r10.verdict.diff === -1, true);
+  check("端数検算：明細ごとの判定の文", r10 && T.verdictText(r10), "注意：明細ごとに端数処理（切り捨て）して合計した額と同じです（税率ごとに1回・切り捨ての額との差 -1円）");
+  check("端数検算：8% 1,431×8%＝114.48 → 114・114・115", r8 && [r8.once.floor, r8.once.round, r8.once.ceil].join(), "114,114,115");
+  check("端数検算：8% 記載114は切り捨て・四捨五入と一致", r8 && T.verdictText(r8), "一致：税率ごとに1回の切り捨て・四捨五入の額と同じです");
+  check("端数検算：値引きを含む印", r10 && r10.hasNegative === true && r8.hasNegative === false, true);
+  check("端数検算：税率は高い順（10%→8%）", s1.ok && s1.rates.map((r) => r.rate).join(), "10,8");
+  // 1円未満の端数：9円の10%＝0.9円
+  const tiny = T.checkInvoice("小物 9 10", {}).rates[0];
+  check("端数検算：0.9円は切り捨て0・四捨五入1・切り上げ1", [tiny.once.floor, tiny.once.round, tiny.once.ceil].join(), "0,1,1");
+  check("端数検算：0.5円ちょうどは四捨五入で1（浮動小数点の誤差で0にならない）", T.checkInvoice("a 5 10").rates[0].once.round, 1);
+  check("端数検算：3×11＝33 の10%＝3.3 は切り捨てで3", T.checkInvoice("a 3 11 10").rates[0].once.floor, 3);
+  check("端数検算：記載額が未入力なら判定しない", T.verdictText(tiny), "請求書の記載額が未入力です");
+  // 税込の場合：1,100円（10%）→100円、1,000円（8%）→74.07…円
+  const inc = T.checkInvoice("A\t1100\t10\nB\t1000\t8", { priceBasis: "inclusive", stated: { 10: 100, 8: 75 } });
+  check("端数検算：税込 10%は1,100×10/110＝100", inc.rates[0].once.floor, 100);
+  check("端数検算：税込 8%は1,000×8/108 → 74・74・75", [inc.rates[1].once.floor, inc.rates[1].once.round, inc.rates[1].once.ceil].join(), "74,74,75");
+  check("端数検算：税込 8% 記載75は切り上げと一致", inc.rates[1].verdict.kind === "match" && inc.rates[1].verdict.modes.join() === "ceil", true);
+  // いろいろな書き方：カンマ区切り・▲・全角・％・軽減・※
+  const fmt = T.checkInvoice("作業費,1000,10\n値引き ▲１００ １０％\n食品 2 ¥540 軽減8%\n菓子\t1\t100\t8※\n調整 −50 10", { stated: { 10: "８５" } });
+  check("端数検算：区切りと書き方の違いを読める", fmt.ok && fmt.lines.map((l) => l.amount + "@" + l.rate).join(), "1000@10,-100@10,1080@8,100@8,-50@10");
+  check("端数検算：全角の記載額も読める（850×10%＝85）", fmt.ok && fmt.rates[0].verdict.kind, "match");
+  const miss = T.checkInvoice("a 1000 10", { stated: { 10: "99" } }).rates[0];
+  check("端数検算：どの方法とも違えば不一致（切り捨てとの差）", T.verdictText(miss), "不一致：どの方法の額とも違います（切り捨ての額との差 -1円）");
+  check("端数検算：明細のない税率の記載額は比べられないと知らせる", T.checkInvoice("a 1000 10", { stated: { 8: "5" } }).notes.join(), "8% の明細がないため、8% の記載額とは比べられません");
+
+  // csv-invoice の請求書作成の処理（CSV → 請求書）と、税率ごとの税額が同じになることを、決まった乱数の例で確かめる
+  let seed = 20261224;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  let same = 0, cases = 0;
+  const HEAD = "請求番号,取引先,発行日,支払期限,品目,数量,単価,税率,備考,取引年月日\n";
+  for (let k = 0; k < 120; k++) {
+    const priceBasis = k % 2 ? "inclusive" : "exclusive", rounding = ["floor", "round", "ceil"][k % 3];
+    const rows = [];
+    const n = 1 + rnd(6);
+    for (let i = 0; i < n; i++) rows.push({ qty: 1 + rnd(9), price: 1 + rnd(99999), rate: rnd(2) ? 10 : 8 });
+    if (rnd(3) === 0) rows.push({ qty: 1, price: -(1 + rnd(50)), rate: rows[0].rate }); // 値引きの行
+    const csv = HEAD + rows.map((r, i) => `INV-1,取引先（架空）,2027-01-31,2027-02-28,品目${i},${r.qty},${r.price},${r.rate},,2027-01-31`).join("\n") + "\n";
+    const p = C2.parseCsv(csv), nr = C2.normalizeRows(p.rows, p.lineNos, "standard", {});
+    const b = C2.buildInvoices(nr.rows, nr.lineNos, C2.guessMapping(nr.rows[0]), { issuer: { name: "架空" }, priceBasis, rounding }, "free");
+    if (!b.invoices.length) continue; // 税率ごとの合計が負になる例は両方とも作らない（下の異常系で確かめる）
+    cases++;
+    const mine = T.checkInvoice(rows.map((r, i) => `品目${i}\t${r.qty}\t${r.price}\t${r.rate}`).join("\n"), { priceBasis });
+    const a = b.invoices[0].breakdown.map((x) => x.rate + ":" + x.tax).join();
+    const c = mine.ok ? mine.rates.map((x) => x.rate + ":" + x.once[rounding]).join() : "NG";
+    if (a === c) same++;
+  }
+  check("端数検算：csv-invoice で作った請求書と税額が同じ（乱数の例すべて）", cases >= 100 && same === cases, true);
+
+  // 異常系
+  const e1 = T.checkInvoice("品目 数量 単価 税率\n\n作業費 1 1000 5\n値引き 10\n小物 3 33.3 10\n端数 100.5 10");
+  check("端数検算：誤りは行番号つき（空行も数える）", e1.ok === false && e1.errors.map((e) => e.line).join(), "3,4,5,6");
+  check("端数検算：税率 5% は受け付けない", /10 か 8/.test(e1.errors[0].message), true);
+  check("端数検算：金額のない行", /金額/.test(e1.errors[1].message), true);
+  check("端数検算：数量×単価に1円未満が出る行は受け付けない", /1円未満/.test(e1.errors[2].message) && /1円未満/.test(e1.errors[3].message), true);
+  check("端数検算：誤りがあれば結果を出さない", e1.rates.length, 0);
+  check("端数検算：空の入力", T.checkInvoice("   \n").errors[0].message, "明細を1行以上貼り付けてください");
+  check("端数検算：見出しは最初の行だけ読み飛ばす（途中の文字だけの行は誤り）", T.checkInvoice("a 100 10\n品目 税率").ok, false);
+  check("端数検算：記載額が数でなければ誤り", T.checkInvoice("a 100 10", { stated: { 10: "十円" } }).errors[0].message, "10% の消費税額（請求書の記載）は整数の円で入れてください");
+  check("端数検算：記載額に小数は不可", T.checkInvoice("a 100 10", { stated: { 8: "1.5" } }).ok, false);
+  check("端数検算：税率ごとの合計が負なら対象外", /負の値/.test(T.checkInvoice("a 100 10\n値引き -200 10").errors[0].message), true);
+  check("端数検算：金額が大きすぎる行は受け付けない", T.checkInvoice("a 2000000000000 10").ok, false);
+  check("端数検算：行数の上限", T.checkInvoice(Array(T.MAX_LINES + 1).fill("a 1 10").join("\n")).errors.some((e) => e.line === T.MAX_LINES + 1), true);
+  check("端数検算：null や数でない入力でも止まらない", (() => { try { return T.checkInvoice(null).ok === false && T.checkInvoice(12345).ok === false; } catch (e) { return false; } })(), true);
+
+  // ページの作り：送信なし・Cookie なし・外部の読み込みなし・CSP・税務の助言をしない旨・出典と確認日・csv-invoice への案内
+  const js = fs.readFileSync(path.join(root, "invoice-tax-check/check.js"), "utf8");
+  check("端数検算：通信・Cookie・保存の API を使わない", /fetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|document\.cookie|localStorage|sessionStorage|indexedDB|new Image\(|<iframe/.test(tc + js), false);
+  check("端数検算：外部のスクリプト・画像・スタイルを読み込まない", /<(script|img|iframe)[^>]+src="https?:|<link[^>]+href="https?:\/\/(?!aiventure-lab\.github\.io)/.test(tc), false);
+  check("端数検算：CSP で外部への接続を禁止する", tc.includes("default-src 'none'") && tc.includes("connect-src 'none'") && tc.includes("form-action 'none'"), true);
+  check("端数検算：入力を innerHTML に入れない", /innerHTML|insertAdjacentHTML|document\.write/.test(tc + js), false);
+  check("端数検算：税務の判断や助言をしない旨", tc.includes("税務の判断や助言は行いません") && tc.indexOf("税務の判断や助言は行いません") < tc.indexOf('id="lines"'), true);
+  check("端数検算：出典は国税庁の問57（URL と確認日）", tc.includes('href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/57.pdf"') && tc.includes("確認日：2026-12-22"), true);
+  const extTc = [...tc.matchAll(/href="(https?:[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && !u.startsWith("https://www.nta.go.jp/") && !/^https:\/\/note\.com\/aiventure_lab(\/|$)/.test(u));
+  check("端数検算：外部リンクは国税庁と自社の note だけ", extTc.join(" "), "");
+  check("端数検算：結果のすぐ下に csv-invoice への案内（UTM なし）", tc.indexOf('id="result"') < tc.indexOf('id="cta"') && tc.includes('<a href="../csv-invoice/"><strong>') && !/utm_|\?/.test((tc.match(/id="cta"[\s\S]*?<\/div>/) || [""])[0]), true);
+  check("端数検算：誤認のおそれのある言葉がない", /インボイス対応|国税庁公認|認定|保証します|今だけ|期間限定/.test(tc.replace(/<[^>]+>/g, "")), false);
+  check("端数検算：title に狙う語（インボイス・端数処理）", /<title>[^<]*インボイス[^<]*端数処理[^<]*<\/title>/.test(tc), true);
+  check("端数検算：トップの一覧にある", fs.readFileSync(path.join(root, "index.html"), "utf8").includes('<a href="invoice-tax-check/"><strong>'), true);
+  check("端数検算：README の一覧にある", fs.readFileSync(path.join(root, "README.md"), "utf8").includes("| `invoice-tax-check/` |"), true);
+
+  // 画面の処理：最小限の DOM の代わりで、例を入れると結果が出ることを確かめる
+  const uiSrc2 = (tc.match(/<script>\n(\s*\/\/ 画面の処理[\s\S]*?)<\/script>/) || [])[1] || "";
+  const els2 = {};
+  const mk = (tag, id) => {
+    const el = { tag, id, value: "", className: "", children: [], listeners: {},
+      addEventListener(t, fn) { (this.listeners[t] = this.listeners[t] || []).push(fn); },
+      appendChild(c) { this.children.push(c); return c; } };
+    let text = "";
+    Object.defineProperty(el, "textContent", { get: () => text + el.children.map((c) => c.textContent).join(" "), set: (v) => { text = String(v); el.children = []; } });
+    return el;
+  };
+  const doc2 = { getElementById: (id) => (els2[id] = els2[id] || mk("div", id)), createElement: (tag) => mk(tag) };
+  els2.basis = mk("select", "basis"); els2.basis.value = "exclusive";
+  let ui2 = true;
+  try { new Function("document", "InvoiceTaxCheck", uiSrc2)(doc2, T); } catch (e) { ui2 = false; console.log(e.message); }
+  check("端数検算 画面：操作用のスクリプトを動かせる", ui2 && uiSrc2.length > 0, true);
+  els2.sample.listeners.click.forEach((fn) => fn());
+  check("端数検算 画面：例を入れると2つの税率の結果が出る", els2.result.children.length, 2);
+  check("端数検算 画面：明細ごとの端数処理の注意が出る", els2.result.textContent.includes("注意：明細ごとに端数処理（切り捨て）") && els2.result.children[0].children[2].className === "warn", true);
+  els2.lines.value = "a 1000 5"; els2.lines.listeners.input.forEach((fn) => fn());
+  check("端数検算 画面：誤りは行番号つきで出し、結果を消す", els2.errors.textContent.startsWith("1行目：") && els2.result.children.length === 0, true);
+  els2.lines.value = "a 1000 <b>x</b>"; els2.lines.listeners.input.forEach((fn) => fn());
+  check("端数検算 画面：入力は textContent で文字として出すだけ", els2.errors.children[0].tag === "li" && els2.errors.children[0].textContent.includes("「<b>x</b>」"), true);
+  els2.clear.listeners.click.forEach((fn) => fn());
+  check("端数検算 画面：消すと最初の案内に戻る", els2.summary.textContent, "明細を貼り付けると、ここに結果が出ます。");
 }
 
 Promise.all(pending).catch((e) => { fail++; console.log("NG   非同期の確認で例外: " + e.message); }).then(() => {

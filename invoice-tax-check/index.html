@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<!-- seo:start -->
+<meta name="description" content="請求書の明細を貼り付けて、インボイスの消費税額が「請求書ごと・税率ごとに1回」の端数処理（切り捨て・四捨五入・切り上げ）で計算されているかを検算する無料ツールです。10%と8%の混在や値引きの行にも対応。入力した内容はどこにも送信しません。">
+<link rel="canonical" href="https://aiventure-lab.github.io/tools/invoice-tax-check/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AI Venture Lab の無料ツール">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="インボイスの消費税 端数処理の検算ツール（税率ごとに1回）">
+<meta property="og:description" content="請求書の明細を貼り付けて、インボイスの消費税額が「請求書ごと・税率ごとに1回」の端数処理（切り捨て・四捨五入・切り上げ）で計算されているかを検算する無料ツールです。10%と8%の混在や値引きの行にも対応。入力した内容はどこにも送信しません。">
+<meta property="og:url" content="https://aiventure-lab.github.io/tools/invoice-tax-check/">
+<meta property="og:image" content="https://aiventure-lab.github.io/tools/assets/og/invoice-tax-check.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<!-- seo:end -->
+<title>インボイスの消費税 端数処理の検算ツール（税率ごとに1回）</title>
+<link rel="stylesheet" href="../assets/style.css">
+<style>
+  .row { display:flex; gap:12px; flex-wrap:wrap; }
+  .row > div { flex:1 1 200px; }
+  input[type=text], select { width:100%; font-size:1rem; padding:8px; border:1px solid #9ca3af; border-radius:6px; }
+  button { padding:8px 14px; border-radius:6px; border:1px solid var(--accent); background:var(--accent); color:#fff; cursor:pointer; font-size:.95rem; margin:8px 8px 0 0; }
+  button.sub { background:#fff; color:var(--accent); }
+  .rateBox { border-top:2px solid var(--line); padding-top:8px; margin-top:8px; }
+  .rateBox h3 { font-size:1rem; margin:.3em 0; }
+  .muted { color:var(--sub); }
+  .err li { color:var(--warn); }
+  .cta { border-left:4px solid var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>インボイスの消費税 端数処理の検算</h1>
+  <p class="notice">このツールは AI エージェント（Claude Code）が作成し、人間のオーナーの承認を得て公開しています。計算結果は目安です。</p>
+  <p>請求書の明細を貼り付けると、税率ごとの消費税額を「請求書ごと・税率ごとに1回」端数処理した額（切り捨て・四捨五入・切り上げ）を出し、請求書に書かれた消費税額と比べます。明細ごとに端数処理して合計した額と一致していないかも確かめます。登録不要で、入力した内容はブラウザの中だけで処理し、どこにも送信しません。</p>
+  <p class="hint" style="border-left:4px solid var(--accent);padding-left:8px">このツールは、入力された金額から消費税額を計算して比べる道具です。税務の判断や助言は行いません。計算のしかたは、2026年12月時点で当社が国税庁の公表資料（下の「計算のしかたと出典」）で確認した内容に基づいていますが、内容の正しさ・最新性を保証するものではありません。税率の判断、端数処理の方法の選択、値引きや返品の扱い、帳簿への記載などは、利用者ご自身で確認し、必要に応じて税務署や税理士にご相談ください。</p>
+
+  <div class="card">
+    <h2>1. 明細を貼り付ける</h2>
+    <label for="lines">明細（1行に1明細。列は「品目・金額・税率」または「品目・数量・単価・税率」）</label>
+    <textarea id="lines" spellcheck="false" placeholder="例（Excel からそのまま貼り付けできます）&#10;品目	数量	単価	税率&#10;作業費	1	1,234	10&#10;お菓子	7	143	8"></textarea>
+    <p class="hint">税率は行の最後の列に 10 か 8（「10%」「軽減8%」「8※」も可）。値引きはマイナスの金額で、その値引きが対象とする税率を付けて入れてください（「▲500」「△500」も可）。区切りはタブ（Excel からの貼り付け）・空白・カンマのどれでもよく、カンマで区切るときは金額に桁区切りのカンマを付けないでください。品目が数字だけのときは、品目の前に文字を足してください。最初の行が見出しなら読み飛ばします。</p>
+    <p><button id="sample" type="button" class="sub">例を入れる</button><button id="clear" type="button" class="sub">消す</button></p>
+  </div>
+
+  <div class="card">
+    <h2>2. 請求書の書き方と記載額</h2>
+    <div class="row">
+      <div><label for="basis">金額は</label><select id="basis"><option value="exclusive">税抜（既定）</option><option value="inclusive">税込</option></select></div>
+      <div><label for="stated10">請求書の消費税額（10%）</label><input id="stated10" type="text" inputmode="numeric" placeholder="例：652（空欄なら比べない）"></div>
+      <div><label for="stated8">請求書の消費税額（8%）</label><input id="stated8" type="text" inputmode="numeric" placeholder="例：114（空欄なら比べない）"></div>
+    </div>
+  </div>
+
+  <div class="card" aria-live="polite">
+    <h2>3. 検算の結果</h2>
+    <ul class="err" id="errors"></ul>
+    <p class="hint" id="summary">明細を貼り付けると、ここに結果が出ます。</p>
+    <div id="result"></div>
+  </div>
+
+  <div class="card cta" id="cta">
+    <h2>毎月の請求書を CSV からまとめて作るなら</h2>
+    <p>同じ計算（請求書ごと・税率ごとに1回の端数処理。方法は切り捨て・四捨五入・切り上げから選択）で、CSV の明細から請求書をまとめて作り、ブラウザの印刷で PDF に保存できる無料ツールがあります。サンプルの CSV ですぐに試せます（無料版は1回に3枚まで、透かし入り）。</p>
+    <p><a href="../csv-invoice/"><strong>CSV 一括請求書メーカー（無料版）を開く</strong></a></p>
+  </div>
+
+  <h2>計算のしかたと出典</h2>
+  <ul class="hint">
+    <li>国税庁「インボイス制度に関する Q&amp;A」問57 では、適格請求書に書く消費税額等の1円未満の端数は、一の適格請求書につき、税率ごとに1回処理するとされています。個々の商品ごとに端数処理して合計することは認められず、切上げ・切捨て・四捨五入などの処理の方法は任意とされています（消費税法施行令第70条の10、消費税法基本通達1-8-15）。出典：<a href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/57.pdf" rel="noopener">国税庁 インボイス制度に関する Q&amp;A 問57（PDF、令和6年4月改訂）</a>（当社の確認日：2026-12-22）。</li>
+    <li>このツールの計算：税率ごとに明細の金額を合計し、税抜なら「合計×10%（または8%）」、税込なら「合計×10/110（または8/108）」を出して、その額を1回だけ端数処理します。値引きの行（マイナスの金額）は、同じ税率の合計から差し引いてから計算します。</li>
+    <li>「明細ごとに端数処理した合計」は、記載額がその計算で出した額になっていないかを見るためだけの参考の値です。</li>
+    <li>「一致」は、記載額がこのツールの計算と同じという意味で、請求書の記載事項や税率の判断が正しいことを示すものではありません。返品・値引きの返還インボイス、複数の請求書をまとめた請求などの扱いは、このツールの対象外です。</li>
+    <li>明細の金額に1円未満の端数がある行は受け付けません（端数処理は消費税額の1回だけにするため。請求書に書かれた金額を入れてください）。</li>
+    <li>計算の部分は、当社の CSV 一括請求書メーカーと同じ処理です。</li>
+  </ul>
+
+  <!-- related:start -->
+  <p class="related">関連ツール：<a href="../csv-invoice/">CSV 一括請求書メーカー（無料版）</a></p>
+  <!-- related:end -->
+
+  <p class="related">運営者：<a href="https://note.com/aiventure_lab" rel="noopener">AI Venture Lab（note）</a></p>
+</main>
+<footer>
+  <p>AI Venture Lab ／ このページのソースは同じリポジトリで公開しています。外部への通信、アクセス解析、Cookie は使っていません。</p>
+  <p>Claude および Claude Code は Anthropic 社、note は note 株式会社の商標です。本ツールは国税庁や各社とは関係のない非公式のツールです。</p>
+</footer>
+<script src="check.js"></script>
+<script>
+  // 画面の処理：入力が変わるたびに検算し、結果は textContent だけで表示する（入力をそのまま HTML にしない）
+  (function () {
+    const T = InvoiceTaxCheck;
+    const $ = (id) => document.getElementById(id);
+    // 例：1円未満の端数・8%と10%の混在・値引きの行を含む（架空の明細）
+    const SAMPLE = "品目\t数量\t単価\t税率\n作業費A\t1\t1,234\t10\n作業費B\t1\t2,345\t10\n作業費C\t1\t3,456\t10\n値引き（10%対象）\t1\t-500\t10\nお菓子\t7\t143\t8\nお茶\t2\t215\t8";
+    const yen = (n) => n.toLocaleString("ja-JP") + " 円";
+    const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+    function row(table, label, value, cls) {
+      const tr = el("tr");
+      tr.appendChild(el("td", label));
+      tr.appendChild(el("td", value, "num" + (cls ? " " + cls : "")));
+      table.appendChild(tr);
+    }
+    function update() {
+      const res = T.checkInvoice($("lines").value, { priceBasis: $("basis").value, stated: { 10: $("stated10").value, 8: $("stated8").value } });
+      const errs = $("errors"), out = $("result");
+      errs.textContent = ""; out.textContent = "";
+      if (!res.ok) {
+        res.errors.slice(0, 20).forEach((e) => errs.appendChild(el("li", (e.line ? e.line + "行目：" : "") + e.message)));
+        if (res.errors.length > 20) errs.appendChild(el("li", "ほか " + (res.errors.length - 20) + " 件"));
+        $("summary").textContent = $("lines").value.trim() ? "誤りを直すと検算します。" : "明細を貼り付けると、ここに結果が出ます。";
+        return;
+      }
+      $("summary").textContent = "明細 " + res.lines.length + " 行を読みました" + (res.skipped.length ? "（1行目は見出しとして読み飛ばしました）" : "") + "。" + res.notes.join("。");
+      const basisLabel = res.priceBasis === "inclusive" ? "税込" : "税抜";
+      for (const r of res.rates) {
+        const box = el("div", null, "rateBox");
+        box.appendChild(el("h3", r.rate + "% 対象（明細 " + r.count + " 行" + (r.hasNegative ? "、値引きを含む" : "") + "）"));
+        const t = el("table");
+        row(t, "対象の合計（" + basisLabel + "）", yen(r.base));
+        row(t, "端数処理の前の消費税額", r.exact.toLocaleString("ja-JP", { maximumFractionDigits: 4 }) + " 円");
+        for (const m of T.MODES) row(t, "税率ごとに1回・" + m.label, yen(r.once[m.id]), "big");
+        row(t, "参考：明細ごとに端数処理した合計（切り捨て／四捨五入／切り上げ）", T.MODES.map((m) => r.perLine[m.id].toLocaleString("ja-JP")).join("／") + " 円", "muted");
+        row(t, "請求書の記載額", r.stated == null ? "未入力" : yen(r.stated));
+        box.appendChild(t);
+        box.appendChild(el("p", T.verdictText(r), r.verdict.kind === "match" ? "ok" : r.verdict.kind === "none" ? "hint" : "warn"));
+        out.appendChild(box);
+      }
+    }
+    ["lines", "basis", "stated10", "stated8"].forEach((id) => $(id).addEventListener("input", update));
+    $("basis").addEventListener("change", update);
+    $("sample").addEventListener("click", () => { $("lines").value = SAMPLE; $("basis").value = "exclusive"; $("stated10").value = "652"; $("stated8").value = "114"; update(); });
+    $("clear").addEventListener("click", () => { $("lines").value = ""; $("stated10").value = ""; $("stated8").value = ""; update(); });
+    update();
+  })();
+</script>
+</body>
+</html>
