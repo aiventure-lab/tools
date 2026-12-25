@@ -527,7 +527,7 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("端数検算：CSP で外部への接続を禁止する", tc.includes("default-src 'none'") && tc.includes("connect-src 'none'") && tc.includes("form-action 'none'"), true);
   check("端数検算：入力を innerHTML に入れない", /innerHTML|insertAdjacentHTML|document\.write/.test(tc + js), false);
   check("端数検算：税務の判断や助言をしない旨", tc.includes("税務の判断や助言は行いません") && tc.indexOf("税務の判断や助言は行いません") < tc.indexOf('id="lines"'), true);
-  check("端数検算：出典は国税庁の問57（URL と確認日）", tc.includes('href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/57.pdf"') && tc.includes("確認日：2026-12-22"), true);
+  check("端数検算：出典は国税庁の問57（URL と確認日）", tc.includes('href="https://www.nta.go.jp/taxes/shiraberu/zeimokubetsu/shohi/keigenzeiritsu/pdf/qa/57.pdf"') && tc.includes("確認日：2026-12-25"), true);
   const extTc = [...tc.matchAll(/href="(https?:[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && !u.startsWith("https://www.nta.go.jp/") && !/^https:\/\/note\.com\/aiventure_lab(\/|$)/.test(u));
   check("端数検算：外部リンクは国税庁と自社の note だけ", extTc.join(" "), "");
   check("端数検算：結果のすぐ下に csv-invoice への案内（UTM なし）", tc.indexOf('id="result"') < tc.indexOf('id="cta"') && tc.includes('<a href="../csv-invoice/"><strong>') && !/utm_|\?/.test((tc.match(/id="cta"[\s\S]*?<\/div>/) || [""])[0]), true);
