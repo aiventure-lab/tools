@@ -671,7 +671,7 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   if (fs.existsSync(path.join(SRC, "index.html"))) {
     const srcBuf = fs.readFileSync(path.join(SRC, "index.html"));
     const src = srcBuf.toString("utf8");
-    check("QR：元の index.html は指定の版（SHA-256 9b71fee7…（compliance t5-4 W1・W2 の修正後））", sha(srcBuf).startsWith("9b71fee7"), true);
+    check("QR：元の index.html は指定の版（SHA-256 4f0a918e…（compliance t5-4 の題名の修正後））", sha(srcBuf).startsWith("4f0a918e"), true);
     const scripts = (h) => [...h.matchAll(/<script>[\s\S]*?<\/script>/g)].map((m) => m[0]);
     const a = scripts(qp), b = scripts(src);
     check("QR：script は元と同じ（数と中身）", a.length === b.length && a.length > 0 && a.every((x, i) => x === b[i]), true);

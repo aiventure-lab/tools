@@ -84,7 +84,7 @@
 <div id="app">
 <header>
   <div class="ttl">
-    <h1 data-i18n="title">Static QR Batch &amp; Labels</h1>
+    <h1 data-i18n="titleFree">Static QR Batch &amp; Labels</h1>
     <p data-i18n="taglineWeb"></p>
   </div>
   <span id="edition-badge"></span>
@@ -2904,7 +2904,7 @@ var qrcode = function() {
 var I18N = {
   en: {
     title: 'Static QR Batch & Labels',
-    tagline: 'Make many static QR codes from a spreadsheet and print them on label sheets. Runs offline in your browser.', taglineFree: 'Make static QR codes in your browser, up to 20 per run. Runs offline in your browser.', taglineWeb: 'Make static QR codes in your browser, up to 20 per run. After the page has loaded, it cannot communicate with outside servers.', aboutPrivacyWeb: 'Your data stays in your browser. After this page has loaded, it cannot communicate with any outside server (blocked by its Content Security Policy), and it saves nothing except the files you download.',
+    tagline: 'Make many static QR codes from a spreadsheet and print them on label sheets. Runs offline in your browser.', titleFree: 'Static QR Batch & Labels', taglineFree: 'Make static QR codes in your browser, up to 20 per run. Runs offline in your browser.', taglineWeb: 'Make static QR codes in your browser, up to 20 per run. After the page has loaded, it cannot communicate with outside servers.', aboutPrivacyWeb: 'Your data stays in your browser. After this page has loaded, it cannot communicate with any outside server (blocked by its Content Security Policy), and it saves nothing except the files you download.',
     editionFree: 'Free edition', editionPro: 'Pro edition',
     libMissing: 'The QR library is not bundled in this file (development build). QR codes cannot be made. Please use the released file.',
     s1: '1. Your data',
@@ -2978,7 +2978,7 @@ var I18N = {
   },
   ja: {
     title: 'Static QR Batch & Labels（QR コードの一括作成とラベル印刷）',
-    tagline: '表のデータから中継サーバーを使わない静的な QR コードをまとめて作り、ラベル用紙に印刷します。ブラウザの中だけで動きます。', taglineFree: 'ブラウザの中で、静的な QR コードを1回20件まで作ります。ブラウザの中だけで動きます。', taglineWeb: 'ブラウザの中で、静的な QR コードを1回20件まで作ります。読み込んだ後は、このページは外部と通信できません。', aboutPrivacyWeb: 'データはお使いのブラウザの中だけで扱います。読み込んだ後は、このページは外部と通信できません（Content Security Policy で禁止）。ダウンロードしたファイル以外は何も保存しません。',
+    tagline: '表のデータから中継サーバーを使わない静的な QR コードをまとめて作り、ラベル用紙に印刷します。ブラウザの中だけで動きます。', titleFree: 'Static QR Batch & Labels（無料版：QR コードの一括作成）', taglineFree: 'ブラウザの中で、静的な QR コードを1回20件まで作ります。ブラウザの中だけで動きます。', taglineWeb: 'ブラウザの中で、静的な QR コードを1回20件まで作ります。読み込んだ後は、このページは外部と通信できません。', aboutPrivacyWeb: 'データはお使いのブラウザの中だけで扱います。読み込んだ後は、このページは外部と通信できません（Content Security Policy で禁止）。ダウンロードしたファイル以外は何も保存しません。',
     editionFree: '無料版', editionPro: '有料版',
     libMissing: 'このファイルには QR のライブラリが入っていません（開発用の版）。QR コードを作れません。配布用のファイルをお使いください。',
     s1: '1. データ',
@@ -3072,7 +3072,7 @@ var I18N = {
     document.documentElement.lang = lang;
     var els = document.querySelectorAll('[data-i18n]');
     for (var i = 0; i < els.length; i++) els[i].textContent = t(els[i].getAttribute('data-i18n'));
-    document.title = t('title');
+    document.title = t('titleFree');
     $('lang-btn').textContent = lang === 'ja' ? 'English' : '日本語';
     $('edition-badge').textContent = LIM.edition === 'pro' ? t('editionPro') : t('editionFree');
     if (table) fillColumns(true);
