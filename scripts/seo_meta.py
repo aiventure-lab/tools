@@ -36,12 +36,17 @@ PAGES = {
     "invoice-tax-check/": dict(og="invoice-tax-check", title="インボイスの消費税 端数処理の検算ツール（税率ごとに1回）",
              desc="請求書の明細を貼り付けて、インボイスの消費税額が「請求書ごと・税率ごとに1回」の端数処理（切り捨て・四捨五入・切り上げ）で計算されているかを検算する無料ツールです。10%と8%の混在や値引きの行にも対応。入力した内容はどこにも送信しません。",
              related=["csv-invoice/"]),
+    # このページは scripts/excel_csv_merge_web.py が products/tools-t5-1-merge/dist/free の無料版から作る。作り直したら、その後にこのスクリプトも実行する
+    "excel-csv-merge/": dict(og="excel-csv-merge", title="Excel・CSV まとめて集計（無料版）", lastmod="2026-12-27",
+             desc="CSV や Excel（.xlsx）のファイルを、列名をそろえて1つの表に縦につなぐ無料ツールです。列の並び順が違っても列名でそろえ、元のファイル名の列も付きます。UTF-8・Shift_JIS に対応し、無料版は3ファイル・各300行まで。ファイルはどこにも送信しません。",
+             related=[]),
 }
 NAMES = {
     "note-fee/": "note 有料記事の手取り計算機", "fee-compare/": "販路別の手取り比較",
     "x-count/": "X の投稿 文字数チェッカー", "md-to-note/": "note 向け Markdown 貼り付け変換",
     "note-header/": "note 向け見出し画像メーカー",
     "csv-invoice/": "CSV 一括請求書メーカー（無料版）",
+    "excel-csv-merge/": "Excel・CSV まとめて集計（無料版）",
 }
 
 # 検索エンジンの所有権の確認用 meta タグ（承認012②）。トップページだけに出す。
@@ -107,7 +112,8 @@ for path, p in PAGES.items():
         s = s.replace('  <p class="related">', "  " + rb + '\n\n  <p class="related">', 1)
     f.write_text(s, encoding="utf-8", newline="\n")
 
-urls = "\n".join(f"  <url><loc>{BASE}{p}</loc><lastmod>{LASTMOD}</lastmod></url>" for p in PAGES)
+# lastmod はページごとに指定があればそれを使う（後から足したページの日付を正しく出すため）
+urls = "\n".join(f"  <url><loc>{BASE}{p}</loc><lastmod>{v.get('lastmod', LASTMOD)}</lastmod></url>" for p, v in PAGES.items())
 (ROOT / "sitemap.xml").write_text(
     '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "\n</urlset>\n",
     encoding="utf-8", newline="\n")

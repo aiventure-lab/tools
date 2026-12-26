@@ -101,7 +101,7 @@ check("縦方向に収まる", items.every((it) => it.y >= 0 && it.y + it.size <
 const BASE = "https://aiventure-lab.github.io/tools/";
 const root = path.join(__dirname, "..");
 const sitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
-const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "csv-invoice/", "invoice-tax-check/"];
+const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "csv-invoice/", "invoice-tax-check/", "excel-csv-merge/"];
 check("サイトマップのページ数", (sitemap.match(/<loc>/g) || []).length, pages.length);
 for (const pg of pages) {
   const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
@@ -561,6 +561,75 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("端数検算 画面：入力は textContent で文字として出すだけ", els2.errors.children[0].tag === "li" && els2.errors.children[0].textContent.includes("「<b>x</b>」"), true);
   els2.clear.listeners.click.forEach((fn) => fn());
   check("端数検算 画面：消すと最初の案内に戻る", els2.summary.textContent, "明細を貼り付けると、ここに結果が出ます。");
+}
+
+// 13. Excel・CSV まとめて集計（excel-csv-merge/、無料版）：scripts/excel_csv_merge_web.py が products/tools-t5-1-merge/dist/free から作る
+//     計測なし・CSP で通信を禁止・外部のファイルを読まない・購入は文字のリンク（Polar）・販売文は free-page-ja.md の文のまま
+{
+  const MG = path.join(root, "excel-csv-merge");
+  const mg = fs.readFileSync(path.join(MG, "index.html"), "utf8");
+  const POLAR = "https://buy.polar.sh/polar_cl_wzYhvyIA6ybUW3B2RjWdLo4B5JLiXNhPYXeZY0E3VKM";
+  const POLAR_BUY = POLAR + "?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=t5-1";
+  const csp = (mg.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/) || [])[1] || "";
+  check("まとめ集計：CSP があり、既定は none・connect-src 'none'", /(^|; )default-src 'none'(;|$)/.test(csp) && /(^|; )connect-src 'none'(;|$)/.test(csp), true);
+  check("まとめ集計：CSP は1つだけで、head の中にある", mg.split('http-equiv="Content-Security-Policy"').length - 1 === 1 && mg.indexOf("Content-Security-Policy") < mg.indexOf("</head>"), true);
+  check("まとめ集計：外部の script・stylesheet・iframe を読み込まない", /<script[^>]+src=|<link[^>]+stylesheet|<iframe|<img[^>]+src="https?:|url\(\s*["']?https?:/.test(mg), false);
+  check("まとめ集計：__POLAR_URL__ が残っていない", mg.includes("__POLAR_URL__"), false);
+  check("まとめ集計：無料版である", mg.includes('<span class="edition">無料版 v1.0</span>'), true);
+  // SheetJS の部分（第三者のコード、CSP で通信は止まる）を除いた自前のコードに、送信の処理と計測がない
+  const own = mg.replace(/\/\*__SHEETJS_BEGIN__\*\/[\s\S]*?\/\*__SHEETJS_END__\*\//, "");
+  check("まとめ集計：SheetJS の範囲を1つだけ含む", mg.split("/*__SHEETJS_BEGIN__*/").length - 1 === 1 && own.length < mg.length, true);
+  check("まとめ集計：自前のコードに送信・計測の処理がない", /sendBeacon|\bfetch\(|XMLHttpRequest|WebSocket|EventSource|new Image\(|aivl-count|workers\.dev/.test(own), false);
+  check("まとめ集計：Cookie・保存領域を使わない", /document\.cookie|localStorage|sessionStorage|indexedDB/.test(mg), false);
+  check("まとめ集計：計測なしの1行と、UTM の説明がある（compliance 必須、2026-12-27）", mg.includes("このページには計測を入れていません（外部への通信なし）。有料版の購入ページへのリンクには、このページから来たことを示す固定の文字（utm_source など）を付けています。個人を識別する情報は含みません。"), true);
+  check("まとめ集計：購入リンクの文字に決済画面が英語であることを書く・「円で払える」と書かない", mg.split(">有料版の購入ページ（Polar・決済画面は英語）</a>").length - 1 === 2 && !mg.includes("円で払える"), true);
+  // 外に向く URL は自サイト（canonical・OGP）と Polar の購入ページ（UTM つき）だけ
+  const ext = [...mg.matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && u !== POLAR_BUY);
+  check("まとめ集計：自サイトと購入ページ以外の外部 URL がない", ext.join(" "), "");
+  check("まとめ集計：購入ページは文字のリンクで2か所（上部の案内・機能差の表の下）、どれも UTM つき", (mg.match(/href="https:\/\/buy\.polar\.sh\/[^"]*"/g) || []).join("|"), [1, 2].map(() => `href="${POLAR_BUY}"`).join("|"));
+  check("まとめ集計：購入ページの URL を文字のまま出していない", mg.split(POLAR).length - 1, 2);
+  check("まとめ集計：Web ページで「インターネットに接続せず」と書かない", mg.includes("インターネットに接続せず"), false);
+  check("まとめ集計：窓の杜の掲載実績（A1 のもの）を載せない", /窓の杜|forest\.watch/.test(mg), false);
+  // ライセンス：footer からリンクし、ファイルを同じフォルダに置く
+  const foot = (mg.match(/<footer[\s\S]*?<\/footer>/) || [""])[0];
+  check("まとめ集計：footer から LICENSE-SheetJS.txt へリンク", foot.includes('<a href="LICENSE-SheetJS.txt">LICENSE-SheetJS.txt</a>'), true);
+  const lic = path.join(MG, "LICENSE-SheetJS.txt");
+  check("まとめ集計：LICENSE-SheetJS.txt があり、Apache License 2.0 の全文", fs.existsSync(lic) && /Apache License\s+Version 2\.0/.test(fs.readFileSync(lic, "utf8")) && fs.readFileSync(lic, "utf8").length > 9000, true);
+  check("まとめ集計：ツール集のトップへのリンク", foot.includes('<a href="../">AI Venture Lab の無料ツール</a>'), true);
+  check("まとめ集計：viewport の指定", mg.includes('<meta name="viewport" content="width=device-width, initial-scale=1">'), true);
+  // 元（dist/free）が手元にあるときだけ：script の中身が一字も変わっていないこと（ページ化で処理を変えていない）と、LICENSE が同じこと
+  const SRC = path.join(root, "..", "tools-t5-1-merge", "dist", "free");
+  if (fs.existsSync(path.join(SRC, "excel-csv-merge.html"))) {
+    const src = fs.readFileSync(path.join(SRC, "excel-csv-merge.html"), "utf8");
+    const scripts = (h) => [...h.matchAll(/<script>[\s\S]*?<\/script>/g)].map((m) => m[0]);
+    const a = scripts(mg), b = scripts(src);
+    check("まとめ集計：script は元の無料版と同じ（数と中身）", a.length === b.length && a.length > 0 && a.every((x, i) => x === b[i]), true);
+    check("まとめ集計：CSP は元の無料版と同じ", src.includes(`content="${csp}"`), true);
+    check("まとめ集計：LICENSE-SheetJS.txt は元と同じ", fs.readFileSync(lic, "utf8") === fs.readFileSync(path.join(SRC, "LICENSE-SheetJS.txt"), "utf8"), true);
+  }
+  // 販売文の事実を広げない：free-page-ja.md（手元にあるときだけ）の本文の各行が、ページの文字にそのまま入っていること
+  const COPY = path.join(root, "..", "tools-t5-1-merge", "copy", "free-page-ja.md");
+  if (fs.existsSync(COPY)) {
+    const text = mg.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
+    const lines = fs.readFileSync(COPY, "utf8").replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/, "").split("\n")
+      .map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && !l.includes("{PRO_URL}") && !/^\|[-| ]+\|$/.test(l));
+    const missing = [];
+    for (const l of lines) {
+      if (l.startsWith("|")) {
+        // 表は行ごとに、セルの並びまで同じであること（見出しの行は th、ほかは td）
+        const cells = l.split("|").slice(1, -1).map((c) => c.trim());
+        const tag = cells[0] === "" ? "th" : "td";
+        const row = "<tr>" + cells.map((c) => `<${tag}>${c}</${tag}>`).join("") + "</tr>";
+        if (!mg.includes(row)) missing.push(cells.join("|"));
+      } else {
+        const body = l.replace(/^(- |\d+\. )/, "");
+        if (!text.includes(body)) missing.push(body.slice(0, 30));
+      }
+    }
+    check("まとめ集計：free-page-ja.md の文と表がすべてそのまま入っている", missing.join(" / "), "");
+  }
+  check("まとめ集計：一覧ページからリンクがある", fs.readFileSync(path.join(root, "index.html"), "utf8").includes('<a href="excel-csv-merge/">'), true);
+  check("まとめ集計：サイトマップの日付は追加した日", sitemap.includes(`<loc>${BASE}excel-csv-merge/</loc><lastmod>2026-12-27</lastmod>`), true);
 }
 
 Promise.all(pending).catch((e) => { fail++; console.log("NG   非同期の確認で例外: " + e.message); }).then(() => {
