@@ -101,7 +101,7 @@ check("縦方向に収まる", items.every((it) => it.y >= 0 && it.y + it.size <
 const BASE = "https://aiventure-lab.github.io/tools/";
 const root = path.join(__dirname, "..");
 const sitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
-const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "csv-invoice/", "invoice-tax-check/", "excel-csv-merge/"];
+const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "csv-invoice/", "invoice-tax-check/", "excel-csv-merge/", "static-qr-labels/"];
 check("サイトマップのページ数", (sitemap.match(/<loc>/g) || []).length, pages.length);
 for (const pg of pages) {
   const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
@@ -630,6 +630,88 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   }
   check("まとめ集計：一覧ページからリンクがある", fs.readFileSync(path.join(root, "index.html"), "utf8").includes('<a href="excel-csv-merge/">'), true);
   check("まとめ集計：サイトマップの日付は追加した日", sitemap.includes(`<loc>${BASE}excel-csv-merge/</loc><lastmod>2026-12-27</lastmod>`), true);
+}
+
+// 14. Static QR Batch & Labels（static-qr-labels/、無料版・有料版は準備中）：scripts/static_qr_labels_web.py が products/tools-t5-4-qr/dist/web から作る
+//     ツールのスクリプト・画面は元のまま・計測なし・購入リンク／UTM／価格なし・説明は free-page-*.md の A の節の文のまま
+{
+  const QD = path.join(root, "static-qr-labels");
+  const qp = fs.readFileSync(path.join(QD, "index.html"), "utf8");
+  const sha = (b) => require("crypto").createHash("sha256").update(b).digest("hex");
+  const csp = (qp.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/) || [])[1] || "";
+  check("QR：CSP があり、既定は none・connect-src 'none'", /(^|; )default-src 'none'(;|$)/.test(csp) && /(^|; )connect-src 'none'(;|$)/.test(csp), true);
+  check("QR：CSP は1つだけで、head の中にある", qp.split('http-equiv="Content-Security-Policy"').length - 1 === 1 && qp.indexOf("Content-Security-Policy") < qp.indexOf("</head>"), true);
+  check("QR：外部の script・stylesheet・iframe・画像を読み込まない", /<script[^>]+src=|<link[^>]+stylesheet|<iframe|<img[^>]+src="https?:|url\(\s*["']?https?:/.test(qp), false);
+  check("QR：準備中の無料版である", qp.includes('const EDITION = "free";') && qp.includes('id="pro-pending"'), true);
+  // 準備中なので購入リンク・UTM・価格を出さない（スクリプトの外の、ページの文と属性で確かめる）
+  const markup = qp.replace(/<script>[\s\S]*?<\/script>/g, "");
+  check("QR：購入リンク・UTM・価格・仮置きがない", /polar\.sh|utm_|__POLAR_URL__|\{PRO_URL\}|id="pro-link"|[0-9,]+円|USD|\$[0-9]/.test(markup), false);
+  check("QR：販売開始後の文（B の節）を使っていない", /Paid version \(sold through Polar|有料版の購入ページ|有料版（1,400円）|>Paid<\/th>/.test(qp), false);
+  const own = qp.replace(/\/\*__QRCODE_BEGIN__\*\/[\s\S]*?\/\*__QRCODE_END__\*\//, "");
+  check("QR：qrcode-generator の範囲を1つだけ含む", qp.split("/*__QRCODE_BEGIN__*/").length - 1 === 1 && own.length < qp.length, true);
+  check("QR：自前のコードに送信・計測の処理がない", /sendBeacon|\bfetch\(|XMLHttpRequest|WebSocket|EventSource|new Image\(|aivl-count|workers\.dev/.test(own), false);
+  check("QR：Cookie・保存領域を使わない", /document\.cookie|localStorage|sessionStorage|indexedDB/.test(qp), false);
+  check("QR：計測なしの1行がある", qp.includes("このページには計測を入れていません（外部への通信なし）。"), true);
+  const ext = [...markup.matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE));
+  check("QR：自サイト以外の外部 URL がない", ext.join(" "), "");
+  const foot = (qp.match(/<footer>[\s\S]*?<\/footer>/) || [""])[0];
+  check("QR：footer から LICENSES.txt へ相対リンク", foot.includes('<a href="LICENSES.txt">LICENSES.txt</a>'), true);
+  check("QR：footer はツールの画面（#app）の中で、印刷では隠れる", qp.indexOf("<footer>") > qp.indexOf('<div id="app">') && qp.indexOf("</footer>") < qp.indexOf('<div id="print-root">'), true);
+  check("QR：ツール集のトップへのリンク", foot.includes('<a href="../" lang="ja">AI Venture Lab の無料ツール</a>'), true);
+  check("QR：フォルダには index.html と LICENSES.txt だけ（.md を置かない）", fs.readdirSync(QD).sort().join(","), "LICENSES.txt,index.html");
+  const lic = fs.readFileSync(path.join(QD, "LICENSES.txt"));
+  check("QR：LICENSES.txt は指定の版（SHA-256 22ccc633…）", sha(lic).startsWith("22ccc633"), true);
+  // 商標の表示と、動的 QR ができない旨：元の画面の文（スクリプト内の文言）と、足した説明の英日の両方に残す
+  check("QR：DENSO WAVE の商標の表示（画面・英語の説明・日本語の説明）", qp.includes("trademark: 'QR Code is a registered trademark of DENSO WAVE INCORPORATED.'") && markup.includes("QR Code is a registered trademark of DENSO WAVE INCORPORATED.") && markup.includes("QR コードは株式会社デンソーウェーブの登録商標です。") && qp.includes('<p class="muted" data-i18n="trademark"></p>'), true);
+  check("QR：動的 QR ができない旨（画面・英語の説明・日本語の説明）", qp.includes('<li data-i18n="aboutNoDynamic"></li>') && markup.includes("This tool cannot make dynamic QR codes") && markup.includes("無料版でも有料版でも作れません"), true);
+  check("QR：viewport の指定", qp.includes('<meta name="viewport" content="width=device-width, initial-scale=1">'), true);
+  check("QR：日本語の説明への移動先がある", qp.includes('<a href="#ja">') && qp.includes('<div id="ja" lang="ja">'), true);
+  // 元（dist/web）が手元にあるときだけ：スクリプトが1字も変わっていないこと、足した部分を除くと元と同じであること
+  const SRC = path.join(root, "..", "tools-t5-4-qr", "dist", "web");
+  if (fs.existsSync(path.join(SRC, "index.html"))) {
+    const srcBuf = fs.readFileSync(path.join(SRC, "index.html"));
+    const src = srcBuf.toString("utf8");
+    check("QR：元の index.html は指定の版（SHA-256 9b71fee7…（compliance t5-4 W1・W2 の修正後））", sha(srcBuf).startsWith("9b71fee7"), true);
+    const scripts = (h) => [...h.matchAll(/<script>[\s\S]*?<\/script>/g)].map((m) => m[0]);
+    const a = scripts(qp), b = scripts(src);
+    check("QR：script は元と同じ（数と中身）", a.length === b.length && a.length > 0 && a.every((x, i) => x === b[i]), true);
+    // 足した部分（検索向けの head・説明の section・日本語の説明・footer・追加の CSS）を取り除くと、元と同じになる
+    // 元は LF と CRLF の行が混ざっている（script の一致は上で改行まで含めて確かめた）。ここでは改行を LF にそろえて比べる
+    const stripped = qp.replace(/\r\n/g, "\n")
+      .replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->\n/, "")
+      .replace(/<footer>[\s\S]*?<\/footer>\n/, "")
+      .replace(/ {2}<div id="ja" lang="ja">\n[\s\S]*?\n {2}<\/div>\n/, "")
+      .replace(/ {2}<section class="about doc">[\s\S]*?<\/section>\n/g, "")
+      .replace(/ {2}\/\* 公開ページで足した説明と footer[\s\S]*?(?=<\/style>)/, "");
+    const norm = (h) => h.replace(/\n\s*\n/g, "\n");
+    check("QR：足した部分を除くと、元の index.html と同じ（画面の要素・CSP を変えていない）", norm(stripped) === norm(src.replace(/\r\n/g, "\n")), true);
+    check("QR：LICENSES.txt は元と同じ", lic.equals(fs.readFileSync(path.join(SRC, "LICENSES.txt"))), true);
+  }
+  // 販売文の事実を広げない：free-page-en.md・free-page-ja.md の A の節（手元にあるときだけ）の各行が、そのままページに入っていること
+  for (const f of ["free-page-en.md", "free-page-ja.md"]) {
+    const COPY = path.join(root, "..", "tools-t5-4-qr", "copy", f);
+    if (!fs.existsSync(COPY)) continue;
+    const t = fs.readFileSync(COPY, "utf8").replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/, "");
+    const secA = (t.match(/^# A\..*?\n([\s\S]*?)\n---\n\s*\n# B\./m) || [])[1] || "";
+    const text = markup.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+    const missing = [];
+    const lines = secA.split("\n").map((l) => l.trim()).filter((l) => l && !/^\|[-| ]+\|$/.test(l));
+    for (const l of lines) {
+      if (l.startsWith("|")) {
+        const cells = l.split("|").slice(1, -1).map((c) => c.trim().replace(/&/g, "&amp;"));
+        const tag = cells[0] === "" ? "th" : "td";
+        const row = "<tr>" + cells.map((c) => `<${tag}>${c}</${tag}>`).join("") + "</tr>";
+        if (!markup.includes(row)) missing.push(cells.join("|"));
+      } else {
+        const body = l.replace(/^(#{1,2} |- |\d+\. )/, "").replace(/\*\*/g, "");
+        if (!text.includes(body)) missing.push(body.slice(0, 30));
+      }
+    }
+    check(`QR：${f} の A の節の文と表がすべてそのまま入っている`, secA.length > 0 && missing.length === 0 ? "" : missing.join(" / ") || "A の節がない", "");
+  }
+  check("QR：一覧ページからリンクがある", fs.readFileSync(path.join(root, "index.html"), "utf8").includes('<a href="static-qr-labels/">'), true);
+  check("QR：サイトマップの日付は追加した日", sitemap.includes(`<loc>${BASE}static-qr-labels/</loc><lastmod>2026-12-27</lastmod>`), true);
+  check("QR：og:locale は英語（ほかのページは日本語のまま）", qp.includes('<meta property="og:locale" content="en_US">') && fs.readFileSync(path.join(root, "excel-csv-merge/index.html"), "utf8").includes('<meta property="og:locale" content="ja_JP">'), true);
 }
 
 Promise.all(pending).catch((e) => { fail++; console.log("NG   非同期の確認で例外: " + e.message); }).then(() => {

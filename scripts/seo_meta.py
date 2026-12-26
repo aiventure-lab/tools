@@ -40,6 +40,10 @@ PAGES = {
     "excel-csv-merge/": dict(og="excel-csv-merge", title="Excel・CSV まとめて集計（無料版）", lastmod="2026-12-27",
              desc="CSV や Excel（.xlsx）のファイルを、列名をそろえて1つの表に縦につなぐ無料ツールです。列の並び順が違っても列名でそろえ、元のファイル名の列も付きます。UTF-8・Shift_JIS に対応し、無料版は3ファイル・各300行まで。ファイルはどこにも送信しません。",
              related=[]),
+    # このページは scripts/static_qr_labels_web.py が products/tools-t5-4-qr/dist/web の無料版から作る。英語圏が主な対象なので、説明文と og:locale は英語
+    "static-qr-labels/": dict(og="static-qr-labels", title="Static QR Batch & Labels (free version)", lastmod="2026-12-27", locale="en_US",
+             desc="Make up to 20 static QR codes at a time from a CSV file or pasted lines, right in your browser. No account is needed, and your data is not uploaded.",
+             related=[]),
 }
 NAMES = {
     "note-fee/": "note 有料記事の手取り計算機", "fee-compare/": "販路別の手取り比較",
@@ -47,6 +51,7 @@ NAMES = {
     "note-header/": "note 向け見出し画像メーカー",
     "csv-invoice/": "CSV 一括請求書メーカー（無料版）",
     "excel-csv-merge/": "Excel・CSV まとめて集計（無料版）",
+    "static-qr-labels/": "Static QR Batch & Labels（無料版）",
 }
 
 # 検索エンジンの所有権の確認用 meta タグ（承認012②）。トップページだけに出す。
@@ -72,7 +77,7 @@ def head_block(path, p):
         f'<link rel="canonical" href="{url}">',
         '<meta property="og:type" content="website">',
         '<meta property="og:site_name" content="AI Venture Lab の無料ツール">',
-        '<meta property="og:locale" content="ja_JP">',
+        f'<meta property="og:locale" content="{p.get("locale", "ja_JP")}">',
         f'<meta property="og:title" content="{e(p["title"])}">',
         f'<meta property="og:description" content="{e(p["desc"])}">',
         f'<meta property="og:url" content="{url}">',
@@ -102,7 +107,9 @@ def related_block(p):
 
 for path, p in PAGES.items():
     f = ROOT / path / "index.html"
-    s = f.read_text(encoding="utf-8")
+    # 改行は元のまま読み書きする（static-qr-labels は同梱のライブラリに CRLF の行があり、変換するとスクリプトが元と一致しなくなるため）
+    with open(f, encoding="utf-8", newline="") as fh:
+        s = fh.read()
     s = re.sub(re.escape(START) + r".*?" + re.escape(END) + r"\n?", "", s, flags=re.S)
     s = s.replace("<title>", head_block(path, p) + "\n<title>", 1)
     s = re.sub(r"\s*" + re.escape(RSTART) + r".*?" + re.escape(REND), "", s, flags=re.S)
@@ -110,7 +117,8 @@ for path, p in PAGES.items():
     if rb:
         # 関連ツールは、note 記事などへのリンク（class="related"）の直前に置く
         s = s.replace('  <p class="related">', "  " + rb + '\n\n  <p class="related">', 1)
-    f.write_text(s, encoding="utf-8", newline="\n")
+    with open(f, "w", encoding="utf-8", newline="") as fh:
+        fh.write(s)
 
 # lastmod はページごとに指定があればそれを使う（後から足したページの日付を正しく出すため）
 urls = "\n".join(f"  <url><loc>{BASE}{p}</loc><lastmod>{v.get('lastmod', LASTMOD)}</lastmod></url>" for p, v in PAGES.items())

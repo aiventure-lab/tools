@@ -114,7 +114,9 @@ CSS = """  .about { font-size: 14px; line-height: 1.7; }
 def main():
     if not SRC.exists() or not (SRC_DIR / LICENSE).exists():
         fail(f"元のファイルがありません：{SRC_DIR}（tools-t5-1-merge で python -I build.py --pro-url <URL> を先に実行）")
-    s = SRC.read_text(encoding="utf-8")
+    # 改行は元のまま読む（同梱のライブラリに CRLF の行があり、変換するとスクリプトが元と一致しなくなるため）
+    with open(SRC, encoding="utf-8", newline="") as fh:
+        s = fh.read()
     if "__POLAR_URL__" in s:
         fail("元のファイルに __POLAR_URL__ が残っています（build.py に --pro-url を付けて作り直す）")
     # 無料版であることと、通信を禁止する CSP がそのまま残っていることを確かめてから使う
@@ -136,7 +138,8 @@ def main():
     s = replace_once(s, "</style>", CSS, "style の末尾")
 
     OUT_DIR.mkdir(exist_ok=True)
-    OUT.write_text(s, encoding="utf-8", newline="\n")
+    with open(OUT, "w", encoding="utf-8", newline="") as fh:
+        fh.write(s)
     shutil.copyfile(SRC_DIR / LICENSE, OUT_DIR / LICENSE)
     print("ok")
 
