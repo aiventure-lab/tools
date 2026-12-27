@@ -632,8 +632,8 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("まとめ集計：サイトマップの日付は追加した日", sitemap.includes(`<loc>${BASE}excel-csv-merge/</loc><lastmod>2026-12-27</lastmod>`), true);
 }
 
-// 14. Static QR Batch & Labels（static-qr-labels/、無料版・有料版は準備中）：scripts/static_qr_labels_web.py が products/tools-t5-4-qr/dist/web から作る
-//     ツールのスクリプト・画面は元のまま・計測なし・購入リンク／UTM／価格なし・説明は free-page-*.md の A の節の文のまま
+// 14. Static QR Batch & Labels（static-qr-labels/、無料版。2026-12-27 に有料版の販売開始）：scripts/static_qr_labels_web.py が products/tools-t5-4-qr/dist/web から作る
+//     ツールのスクリプトは元のまま・計測なし・購入リンクは Polar（UTM つき）だけ・準備中の文と仮置きなし・説明は free-page-*.md の A の節の文のまま
 {
   const QD = path.join(root, "static-qr-labels");
   const qp = fs.readFileSync(path.join(QD, "index.html"), "utf8");
@@ -642,18 +642,24 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("QR：CSP があり、既定は none・connect-src 'none'", /(^|; )default-src 'none'(;|$)/.test(csp) && /(^|; )connect-src 'none'(;|$)/.test(csp), true);
   check("QR：CSP は1つだけで、head の中にある", qp.split('http-equiv="Content-Security-Policy"').length - 1 === 1 && qp.indexOf("Content-Security-Policy") < qp.indexOf("</head>"), true);
   check("QR：外部の script・stylesheet・iframe・画像を読み込まない", /<script[^>]+src=|<link[^>]+stylesheet|<iframe|<img[^>]+src="https?:|url\(\s*["']?https?:/.test(qp), false);
-  check("QR：準備中の無料版である", qp.includes('const EDITION = "free";') && qp.includes('id="pro-pending"'), true);
-  // 準備中なので購入リンク・UTM・価格を出さない（スクリプトの外の、ページの文と属性で確かめる）
+  check("QR：販売開始後の無料版である（準備中の欄がない）", qp.includes('const EDITION = "free";') && !qp.includes('id="pro-pending"') && qp.includes('<a id="pro-link" href="'), true);
+  // 準備中の文と仮置きは、ページの文と属性（スクリプトの外）に1件もない。スクリプトの中の未使用の訳語（proPending など）は元のまま残る
   const markup = qp.replace(/<script>[\s\S]*?<\/script>/g, "");
-  check("QR：購入リンク・UTM・価格・仮置きがない", /polar\.sh|utm_|__POLAR_URL__|\{PRO_URL\}|id="pro-link"|[0-9,]+円|USD|\$[0-9]/.test(markup), false);
-  check("QR：販売開始後の文（B の節）を使っていない", /Paid version \(sold through Polar|有料版の購入ページ|有料版（1,400円）|>Paid<\/th>/.test(qp), false);
+  check("QR：「準備中」「not on sale」が0件（スクリプトの外）", (markup.match(/準備中|not on sale/g) || []).length, 0);
+  check("QR：__POLAR_URL__・{PRO_URL} が0件", (qp.match(/__POLAR_URL__|\{PRO_URL\}/g) || []).length, 0);
+  check("QR：ドルの価格を書かない（英語の本文に価格なし）", /USD|\$[0-9]/.test(markup), false);
+  // 購入リンクは3か所（ツールの画面・英語の説明・日本語の説明）で、すべて同じ Polar の購入用リンクに固定の UTM（t5-4）
+  const QR_UTM = "?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=t5-4";
+  const qbuy = [...markup.matchAll(/href="(https:\/\/buy\.polar\.sh\/[^"]*)"/g)].map((m) => m[1]);
+  check("QR：購入リンクは3か所・同じ URL・どれも UTM つき", qbuy.length === 3 && new Set(qbuy).size === 1 && /^https:\/\/buy\.polar\.sh\/[A-Za-z0-9_\-]+\?/.test(qbuy[0]) && qbuy[0].endsWith(QR_UTM), true);
+  check("QR：ツールの画面の購入リンクにも UTM", markup.includes(`<a id="pro-link" href="${qbuy[0]}" rel="noopener"`), true);
   const own = qp.replace(/\/\*__QRCODE_BEGIN__\*\/[\s\S]*?\/\*__QRCODE_END__\*\//, "");
   check("QR：qrcode-generator の範囲を1つだけ含む", qp.split("/*__QRCODE_BEGIN__*/").length - 1 === 1 && own.length < qp.length, true);
   check("QR：自前のコードに送信・計測の処理がない", /sendBeacon|\bfetch\(|XMLHttpRequest|WebSocket|EventSource|new Image\(|aivl-count|workers\.dev/.test(own), false);
   check("QR：Cookie・保存領域を使わない", /document\.cookie|localStorage|sessionStorage|indexedDB/.test(qp), false);
-  check("QR：計測なしの1行がある", qp.includes("このページには計測を入れていません（外部への通信なし）。"), true);
-  const ext = [...markup.matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE));
-  check("QR：自サイト以外の外部 URL がない", ext.join(" "), "");
+  check("QR：計測なしの1行の直後に UTM の説明（英日）", qp.includes("No analytics on this page (no network access). The link to the paid version's sales page carries fixed text (utm_source and similar) showing that the visit came from this page. It contains no information that identifies you.") && qp.includes("このページには計測を入れていません（外部への通信なし）。有料版の販売ページへのリンクには、このページから来たことを示す固定の文字（utm_source など）を付けています。個人を識別する情報は含みません。"), true);
+  const ext = [...markup.matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && u !== qbuy[0]);
+  check("QR：自サイトと購入ページ以外の外部 URL がない", ext.join(" "), "");
   const foot = (qp.match(/<footer>[\s\S]*?<\/footer>/) || [""])[0];
   check("QR：footer から LICENSES.txt へ相対リンク", foot.includes('<a href="LICENSES.txt">LICENSES.txt</a>'), true);
   check("QR：footer はツールの画面（#app）の中で、印刷では隠れる", qp.indexOf("<footer>") > qp.indexOf('<div id="app">') && qp.indexOf("</footer>") < qp.indexOf('<div id="print-root">'), true);
@@ -671,7 +677,7 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   if (fs.existsSync(path.join(SRC, "index.html"))) {
     const srcBuf = fs.readFileSync(path.join(SRC, "index.html"));
     const src = srcBuf.toString("utf8");
-    check("QR：元の index.html は指定の版（SHA-256 4f0a918e…（compliance t5-4 の題名の修正後））", sha(srcBuf).startsWith("4f0a918e"), true);
+    check("QR：元の index.html は指定の版（SHA-256 cf6e015b…、販売開始後の --pro-url の版）", sha(srcBuf).startsWith("cf6e015b"), true);
     const scripts = (h) => [...h.matchAll(/<script>[\s\S]*?<\/script>/g)].map((m) => m[0]);
     const a = scripts(qp), b = scripts(src);
     check("QR：script は元と同じ（数と中身）", a.length === b.length && a.length > 0 && a.every((x, i) => x === b[i]), true);
@@ -684,7 +690,9 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
       .replace(/ {2}<section class="about doc">[\s\S]*?<\/section>\n/g, "")
       .replace(/ {2}\/\* 公開ページで足した説明と footer[\s\S]*?(?=<\/style>)/, "");
     const norm = (h) => h.replace(/\n\s*\n/g, "\n");
-    check("QR：足した部分を除くと、元の index.html と同じ（画面の要素・CSP を変えていない）", norm(stripped) === norm(src.replace(/\r\n/g, "\n")), true);
+    // 元に当てる置き換えは、ツールの購入リンクに UTM を付ける1か所だけ
+    const srcExpected = src.replace(/\r\n/g, "\n").replace(/(<a id="pro-link" href="https:\/\/buy\.polar\.sh\/[A-Za-z0-9_\-]+)(" rel="noopener")/, `$1${QR_UTM}$2`);
+    check("QR：足した部分を除くと、元の index.html に購入リンクの UTM を足しただけ（画面の要素・CSP を変えていない）", norm(stripped) === norm(srcExpected), true);
     check("QR：LICENSES.txt は元と同じ", lic.equals(fs.readFileSync(path.join(SRC, "LICENSES.txt"))), true);
   }
   // 販売文の事実を広げない：free-page-en.md・free-page-ja.md の A の節（手元にあるときだけ）の各行が、そのままページに入っていること
@@ -692,7 +700,7 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
     const COPY = path.join(root, "..", "tools-t5-4-qr", "copy", f);
     if (!fs.existsSync(COPY)) continue;
     const t = fs.readFileSync(COPY, "utf8").replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/, "");
-    const secA = (t.match(/^# A\..*?\n([\s\S]*?)\n---\n\s*\n# B\./m) || [])[1] || "";
+    const secA = (t.match(/^# A\..*?\n([\s\S]*?)\n---\n\s*\n# /m) || [])[1] || "";
     const text = markup.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
     const missing = [];
     const lines = secA.split("\n").map((l) => l.trim()).filter((l) => l && !/^\|[-| ]+\|$/.test(l));
@@ -703,6 +711,12 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
         const row = "<tr>" + cells.map((c) => `<${tag}>${c}</${tag}>`).join("") + "</tr>";
         if (!markup.includes(row)) missing.push(cells.join("|"));
       } else {
+        // 購入リンクの行（「ラベル: URL」）は、ラベルの文字をリンクにして載せる（URL はリンク先として一致を確かめる）
+        const bm = l.match(/^(Sales page \(Polar; the checkout page is in English\)|販売ページ（Polar・決済画面は英語）)(?:: |：)(https:\/\/\S+)$/);
+        if (bm) {
+          if (!markup.includes(`<a href="${bm[2].replace(/&/g, "&amp;")}" rel="noopener">${bm[1]}</a>`)) missing.push(bm[1]);
+          continue;
+        }
         const body = l.replace(/^(#{1,2} |- |\d+\. )/, "").replace(/\*\*/g, "");
         if (!text.includes(body)) missing.push(body.slice(0, 30));
       }

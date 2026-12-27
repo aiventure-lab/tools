@@ -1,8 +1,11 @@
 # 公開サイト用の「Static QR Batch & Labels（無料版）」のページを作る
-# - 元は products/tools-t5-4-qr/dist/web/（build.js --pro-pending で作った無料版。有料版は準備中で、購入リンクと価格はない）。元は読むだけで変えない
-# - 足すもの：ページの説明（copy/free-page-en.md・free-page-ja.md の「A. 有料版の準備中に使う文」の節だけ。B の節は使わない）、
-#   footer（LICENSES.txt への相対リンク・計測なしの1行・ツール集への戻りのリンク）
-# - ツールのスクリプト・CSP・画面の要素は1字も変えない（テストで元との一致を確かめる）。購入リンク・UTM・価格・計測は入れない
+# - 元は products/tools-t5-4-qr/dist/web/（build.js --pro-url で作った無料版。2026-12-27 に有料版の販売を始めた）。元は読むだけで変えない
+#   （準備中の間は --pro-pending の版を使っていた。その版の説明文は .md の「履歴」の節に残っている）
+# - 足すもの：ページの説明（copy/free-page-en.md・free-page-ja.md の「A.」の節だけ。「履歴」の節は使わない）、
+#   footer（LICENSES.txt への相対リンク・計測なしの1行・UTM の説明の1文・ツール集への戻りのリンク）
+# - ツールのスクリプト・CSP は1字も変えない（テストで元との一致を確かめる）。計測は入れない
+# - 購入リンク：説明文の「Sales page …: URL」「販売ページ…：URL」の行は、ラベルの文字をリンクにする。
+#   ツールの画面の購入リンク（id="pro-link"）にも、説明文と同じ固定の UTM を付ける（説明文の「リンクに固定の文字を付けている」の文と合わせるため）
 # - 言語：英語圏が主な対象の商品なので、英語の説明を主にし、日本語の説明をページの下に全文で併記する（ツールの画面は元から英日を切り替えられる）
 # 実行の順：python scripts/static_qr_labels_web.py → python scripts/seo_meta.py → node tests/run-tests.js
 # 毎回、元のファイルから作り直す（何度実行しても同じ結果）。目印が見つからないときは中止する（元の文面が変わったら気づけるように）
@@ -39,17 +42,32 @@ def replace_once(s, old, new, what):
 
 
 def section_a(path):
-    """説明文の .md から「A. 有料版の準備中に使う文」の節だけを取り出す（先頭のコメントと B の節は使わない）"""
+    """説明文の .md から「A.」の節だけを取り出す（先頭のコメントと、--- の後の「履歴」などの節は使わない）"""
     t = path.read_text(encoding="utf-8").replace("\r\n", "\n")
     t = re.sub(r"<!--.*?-->", "", t, count=1, flags=re.S)
-    m = re.search(r"^# A\..*?\n(.*?)\n---\n\s*\n# B\.", t, flags=re.S | re.M)
+    m = re.search(r"^# A\..*?\n(.*?)\n---\n\s*\n# ", t, flags=re.S | re.M)
     if not m:
-        fail(f"{path.name} に A の節（# A. 〜 --- 〜 # B.）が見つかりません")
+        fail(f"{path.name} に A の節（# A. 〜 --- 〜 # …）が見つかりません")
     a = m.group(1)
-    # 準備中の版に、購入リンク・価格・仮置きが混ざっていないこと
-    if re.search(r"\{PRO_URL\}|polar\.sh|[0-9,]+円|USD|\$[0-9]", a):
-        fail(f"{path.name} の A の節に購入リンク・価格・仮置きがあります")
+    # 販売開始後の版に、準備中の文・仮置き・ドルの価格が混ざっていないこと
+    if re.search(r"\{PRO_URL\}|__POLAR_URL__|準備中|not on sale|USD|\$[0-9]", a):
+        fail(f"{path.name} の A の節に準備中の文・仮置き・ドルの価格があります")
     return a
+
+
+BUY_LINE = re.compile(r"^(Sales page \(Polar; the checkout page is in English\)|販売ページ（Polar・決済画面は英語）)(?:: |：)(https://buy\.polar\.sh/[A-Za-z0-9_\-]+\?utm_source=aivl-tools&utm_medium=free-page&utm_campaign=t5-4)$")
+BUY_URLS = set()
+
+
+def buy_line(l):
+    """購入リンクの行なら、ラベルの文字をリンクにした HTML を返す（URL は BUY_URLS に集め、元のリンクと照らす）"""
+    m = BUY_LINE.match(l)
+    if not m:
+        if "polar.sh" in l:
+            fail("説明文に想定外の形の購入リンクがあります：" + l[:60])
+        return None
+    BUY_URLS.add(m.group(2))
+    return f'<a href="{html.escape(m.group(2), quote=True)}" rel="noopener">{html.escape(m.group(1), quote=False)}</a>'
 
 
 def inline(s):
@@ -99,7 +117,8 @@ def md_sections(md):
                 body.append(f"    <{tag}>\n" + "\n".join(items) + f"\n    </{tag}>")
                 break
         else:
-            body.append("    <p>" + inline(l) + "</p>")
+            b = buy_line(l)
+            body.append("    <p>" + (b if b else inline(l)) + "</p>")
             i += 1
     return out
 
@@ -112,15 +131,17 @@ def render(sec, extra=""):
 def main():
     for p in (SRC, SRC_DIR / LICENSE, COPY_EN, COPY_JA):
         if not p.exists():
-            fail(f"元のファイルがありません：{p}（tools-t5-4-qr で node build.js --pro-pending を先に実行）")
+            fail(f"元のファイルがありません：{p}（tools-t5-4-qr で node build.js --pro-url <URL> を先に実行）")
     # 改行は元のまま読む（同梱のライブラリに CRLF の行があり、変換するとスクリプトが元と一致しなくなるため）
     with open(SRC, encoding="utf-8", newline="") as fh:
         s = fh.read()
-    # 準備中の無料版であること・購入リンクがないこと・通信を禁止する CSP があることを確かめてから使う
-    if 'const EDITION = "free";' not in s or 'id="pro-pending"' not in s:
-        fail("元のファイルが準備中の無料版ではありません")
-    if "__POLAR_URL__" in s or 'id="pro-link"' in s or "polar.sh" in s:
-        fail("元のファイルに購入リンクが残っています")
+    # 販売開始後の無料版であること（購入リンクが1つあり、準備中の欄・仮置きがない）と、通信を禁止する CSP があることを確かめてから使う
+    if 'const EDITION = "free";' not in s or 'id="pro-pending"' in s or "__POLAR_URL__" in s:
+        fail("元のファイルが販売開始後の無料版ではありません（--pro-url で作り直す）")
+    links = re.findall(r'<a id="pro-link" href="(https://buy\.polar\.sh/[A-Za-z0-9_\-]+)" rel="noopener"', s)
+    if len(links) != 1:
+        fail("元のファイルの購入リンク（id=\"pro-link\"）が想定と違います")
+    tool_buy = links[0] + "?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=t5-4"
     if "connect-src 'none'" not in s:
         fail("元のファイルの CSP が想定と違います")
 
@@ -128,6 +149,9 @@ def main():
     ja = md_sections(section_a(COPY_JA))
     if not en or en[0][0] != 1 or not ja or ja[0][0] != 1:
         fail("説明文の先頭がページの題名（# …）ではありません")
+    # 説明文の購入リンクは、英日とも元のツールの購入リンクに UTM を付けたものと同じ
+    if BUY_URLS != {links[0] + "?utm_source=aivl-tools&utm_medium=free-page&utm_campaign=t5-4"}:
+        fail(f"説明文の購入リンクが元のツールの購入リンクと違います：{sorted(BUY_URLS)}")
 
     # 英語の冒頭の説明はツールの上に置き、日本語の説明への移動のリンクを添える
     intro = render(en[0], '\n    <p class="muted" lang="ja"><a href="#ja">日本語の説明はページの下にあります</a></p>') + "\n"
@@ -139,10 +163,12 @@ def main():
         "<footer>\n"
         '  Static QR Batch &amp; Labels (free version) ／ AI Venture Lab ／ <a href="../" lang="ja">AI Venture Lab の無料ツール</a><br>\n'
         f'  License texts of the bundled software / 同梱しているソフトウェアのライセンス：<a href="{LICENSE}">{LICENSE}</a><br>\n'
-        '  No analytics on this page (no network access). <span lang="ja">このページには計測を入れていません（外部への通信なし）。</span>\n'
+        "  No analytics on this page (no network access). The link to the paid version's sales page carries fixed text (utm_source and similar) showing that the visit came from this page. It contains no information that identifies you.<br>\n"
+        '  <span lang="ja">このページには計測を入れていません（外部への通信なし）。有料版の販売ページへのリンクには、このページから来たことを示す固定の文字（utm_source など）を付けています。個人を識別する情報は含みません。</span>\n'
         "</footer>\n"
     )
 
+    s = replace_once(s, f'<a id="pro-link" href="{links[0]}" rel="noopener"', f'<a id="pro-link" href="{tool_buy}" rel="noopener"', "ツールの購入リンク")
     s = replace_once(s, "<main>\n  <div id=\"lib-missing\"", "<main>\n" + intro + "  <div id=\"lib-missing\"", "main の先頭")
     s = replace_once(s, "  </section>\n</main>\n</div>\n<div id=\"print-root\">",
                      "  </section>\n\n" + rest_en + "\n" + ja_html + "</main>\n" + footer + "</div>\n<div id=\"print-root\">", "main の末尾")
