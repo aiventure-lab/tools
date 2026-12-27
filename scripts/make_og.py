@@ -21,6 +21,7 @@ PAGES = {
     "static-qr-labels": (VIOLET, ["Static QR Batch", "& Labels"], "CSV から静的な QR コードを一括作成（無料版は20件まで）"),
     "table-diff": (AMBER, ["新旧の表の", "差分チェッカー"], "キー列で照合して、追加・削除・変更の行を一覧に"),
     "photo-report": (GREEN, ["写真を並べて", "A4 の写真台帳に"], "印刷で PDF に保存・無料版は6枚まで（透かし入り）"),
+    "pdf-split-by-list": (SKY, ["名簿で名前を付けて", "PDF を分割"], "差し込み印刷の PDF を1人1ファイルに・無料版は5件まで"),
     "note-header": (PINK, ["note 見出し画像", "メーカー"], "1280×670 の画像をブラウザで作って保存"),
 }
 

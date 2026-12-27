@@ -52,6 +52,10 @@ PAGES = {
     "photo-report/": dict(og="photo-report", title="写真台帳メーカー（無料版）", lastmod="2026-12-27",
              desc="工事・点検などの写真を読み込み、写真と説明欄（No.・撮影日・工種・説明）を並べた A4 の写真台帳を作って PDF に保存します。登録不要、写真は外部に送信しません。無料版は1回6枚まで、透かし入り。",
              related=[]),
+    # このページは scripts/pdf_split_web.py が products/tools-t5-2-pdfsplit/dist/web の Web 用の無料版から作る。英語の説明を主にするので、説明文と og:locale は英語
+    "pdf-split-by-list/": dict(og="pdf-split-by-list", title="List-based PDF Splitter (free version)", lastmod="2026-12-27", locale="en_US",
+             desc="Split one merged PDF, such as a Word mail merge output, into one file per person, named from your list. Free version: first 5 entries. Files are not uploaded.",
+             related=[]),
 }
 NAMES = {
     "note-fee/": "note 有料記事の手取り計算機", "fee-compare/": "販路別の手取り比較",
@@ -62,6 +66,7 @@ NAMES = {
     "static-qr-labels/": "Static QR Batch & Labels（無料版）",
     "table-diff/": "新旧の表の差分チェッカー（無料版）",
     "photo-report/": "写真台帳メーカー（無料版）",
+    "pdf-split-by-list/": "名簿で名前を付けて PDF を分割（無料版）",
 }
 
 # 検索エンジンの所有権の確認用 meta タグ（承認012②）。トップページだけに出す。

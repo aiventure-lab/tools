@@ -101,7 +101,7 @@ check("縦方向に収まる", items.every((it) => it.y >= 0 && it.y + it.size <
 const BASE = "https://aiventure-lab.github.io/tools/";
 const root = path.join(__dirname, "..");
 const sitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
-const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "csv-invoice/", "invoice-tax-check/", "excel-csv-merge/", "static-qr-labels/", "table-diff/", "photo-report/"];
+const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "csv-invoice/", "invoice-tax-check/", "excel-csv-merge/", "static-qr-labels/", "table-diff/", "photo-report/", "pdf-split-by-list/"];
 check("サイトマップのページ数", (sitemap.match(/<loc>/g) || []).length, pages.length);
 for (const pg of pages) {
   const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
@@ -894,6 +894,82 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   }
   check("写真台帳：一覧ページからリンクがある", fs.readFileSync(path.join(root, "index.html"), "utf8").includes('<a href="photo-report/">'), true);
   check("写真台帳：サイトマップの日付は追加した日", sitemap.includes(`<loc>${BASE}photo-report/</loc><lastmod>2026-12-27</lastmod>`), true);
+}
+
+// 17. 名簿で名前を付けて PDF を分割（pdf-split-by-list/、無料版・販売開始後）：scripts/pdf_split_web.py が products/tools-t5-2-pdfsplit/dist/web から作る
+//     ツールのスクリプト・CSP は元のまま・計測なし・購入リンクは Polar（UTM つき）だけ・準備中の文と仮置きなし・説明は free-page-*.md の文のまま・ライセンスの .txt を同じフォルダに
+{
+  const SD = path.join(root, "pdf-split-by-list");
+  const sp = fs.readFileSync(path.join(SD, "index.html"), "utf8");
+  const markup = sp.replace(/<script>[\s\S]*?<\/script>/g, "");
+  const UTM = "?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=t5-2";
+  const LIC = ["LICENSE-Apache-2.0.txt", "LICENSE-pako.txt", "LICENSE-pdf-lib.txt", "LICENSE-standard-fonts.txt", "LICENSE-upng.txt", "LICENSES.txt", "pako-zlib-README.txt"];
+  const csp = (sp.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/) || [])[1] || "";
+  check("PDF分割：CSP があり、既定は none・connect-src 'none'", /(^|; )default-src 'none'(;|$)/.test(csp) && /(^|; )connect-src 'none'(;|$)/.test(csp), true);
+  check("PDF分割：CSP は1つだけで、head の中にある", sp.split('http-equiv="Content-Security-Policy"').length - 1 === 1 && sp.indexOf("Content-Security-Policy") < sp.indexOf("</head>"), true);
+  check("PDF分割：外部の script・stylesheet・iframe・画像を読み込まない", /<script[^>]+src=|<link[^>]+stylesheet|<iframe|<img[^>]+src="https?:|url\(\s*["']?https?:/.test(sp), false);
+  const own = sp.replace(/\/\*__PDFLIB_BEGIN__\*\/[\s\S]*?\/\*__PDFLIB_END__\*\//, "");
+  check("PDF分割：pdf-lib の範囲を1つだけ含み、無料版に JSZip を同梱しない", sp.split("/*__PDFLIB_BEGIN__*/").length - 1 === 1 && own.length < sp.length && /\/\*__JSZIP_BEGIN__\*\/\n\/\* 無料版には JSZip を同梱しない \*\/\n\/\*__JSZIP_END__\*\//.test(sp), true);
+  check("PDF分割：自前のコードに送信・計測の処理がない", /sendBeacon|\bfetch\(|XMLHttpRequest|WebSocket|EventSource|new Image\(|aivl-count|workers\.dev/.test(own), false);
+  check("PDF分割：Cookie・保存領域を使わない", /document\.cookie|localStorage|sessionStorage|indexedDB/.test(own), false);
+  check("PDF分割：上部の文は Web 用（privacyWeb：読み込んだ後は外部と通信できない）", markup.includes('<p data-i18n="privacyWeb"></p>') && !markup.includes('data-i18n="privacy"') && sp.includes("読み込んだ後は、このページは外部と通信できません（Content Security Policy で禁止）。"), true);
+  check("PDF分割：スクリプトの外に「オフライン」「インターネットに接続せず」「回避できない」を書かない", /オフライン|offline|インターネットに接続せず|回避でき|cannot be bypassed|cannot be circumvented/i.test(markup), false);
+  check("PDF分割：「準備中」「not on sale」・仮置きが0件（スクリプトの外）", (markup.match(/準備中|not on sale|__POLAR_URL__|\{PRO_URL\}/g) || []).length, 0);
+  check("PDF分割：ドルの価格を書かない", /USD|\$[0-9]/.test(markup), false);
+  const sbuy = [...markup.matchAll(/href="(https:\/\/buy\.polar\.sh\/[^"]*)"/g)].map((m) => m[1]);
+  check("PDF分割：購入リンクは3か所（画面・英語の説明・日本語の説明）・同じ URL・どれも UTM つき", sbuy.length === 3 && new Set(sbuy).size === 1 && /^https:\/\/buy\.polar\.sh\/[A-Za-z0-9_\-]+\?/.test(sbuy[0]) && sbuy[0].endsWith(UTM), true);
+  check("PDF分割：画面の購入リンクにも UTM", markup.includes(`<a id="proLink" href="${sbuy[0]}" target="_blank" rel="noopener noreferrer"`), true);
+  const ext = [...markup.matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && u !== sbuy[0]);
+  check("PDF分割：自サイトと購入ページ以外の外部 URL がない", ext.join(" "), "");
+  const foot = (sp.match(/<footer>[\s\S]*?<\/footer>/) || [""])[0];
+  check("PDF分割：footer から LICENSES.txt へ相対リンク", foot.includes('<a href="LICENSES.txt">LICENSES.txt</a>'), true);
+  check("PDF分割：footer に計測なしの1行と UTM の説明（英日）とツール集へのリンク", foot.includes("No analytics on this page (no network access). The link to the paid version's sales page carries fixed text (utm_source and similar) showing that the visit came from this page. It contains no information that identifies you.") && foot.includes("このページには計測を入れていません（外部への通信なし）。有料版の販売ページへのリンクには、このページから来たことを示す固定の文字（utm_source など）を付けています。個人を識別する情報は含みません。") && foot.includes('<a href="../" lang="ja">AI Venture Lab の無料ツール</a>'), true);
+  check("PDF分割：フォルダには index.html とライセンスの .txt 7つだけ（.md を置かない）", fs.readdirSync(SD).sort().join(","), ["index.html", ...LIC].sort().join(","));
+  check("PDF分割：日本語の説明への移動先がある", sp.includes('<a href="#ja">') && sp.includes('<div id="ja" lang="ja">'), true);
+  check("PDF分割：viewport の指定", sp.includes('<meta name="viewport" content="width=device-width, initial-scale=1">'), true);
+  check("PDF分割：og:locale は英語", sp.includes('<meta property="og:locale" content="en_US">'), true);
+  const SRC = path.join(root, "..", "tools-t5-2-pdfsplit", "dist", "web");
+  if (fs.existsSync(path.join(SRC, "list-pdf-splitter.html"))) {
+    const src = fs.readFileSync(path.join(SRC, "list-pdf-splitter.html"), "utf8");
+    const scripts = (h) => [...h.matchAll(/<script>[\s\S]*?<\/script>/g)].map((m) => m[0]);
+    const a = scripts(sp), b = scripts(src);
+    check("PDF分割：script は元と同じ（数と中身）", a.length === b.length && a.length > 0 && a.every((x, i) => x === b[i]), true);
+    check("PDF分割：ライセンスの .txt は元と同じ", LIC.every((n) => fs.readFileSync(path.join(SD, n)).equals(fs.readFileSync(path.join(SRC, n)))), true);
+    const stripped = sp
+      .replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->\n/, "")
+      .replace(/ {2}<div id="ja" lang="ja">\n[\s\S]*?\n {2}<\/div>\n/, "")
+      .replace(/ {2}<section class="doc">[\s\S]*?<\/section>\n/g, "")
+      .replace(/ {2}<p><a href="\.\.\/" lang="ja">[\s\S]*?<\/p>\n(?=<\/footer>)/, "")
+      .replace(/ {2}\/\* 公開ページで足した説明[\s\S]*?(?=<\/style>)/, "");
+    const expected = src.replace(/(<a id="proLink" href="https:\/\/buy\.polar\.sh\/[A-Za-z0-9_\-]+)(" target="_blank")/, `$1${UTM}$2`);
+    const norm = (h) => h.replace(/\n\s*\n/g, "\n");
+    check("PDF分割：足した部分を除くと、元に購入リンクの UTM を足しただけ（画面の要素・CSP を変えていない）", norm(stripped) === norm(expected), true);
+  }
+  // 販売文の事実を広げない：free-page-en.md・free-page-ja.md（手元にあるときだけ）の本文の各行が、そのままページに入っていること
+  const BUY = { "Pro version (purchase on Polar): {PRO_URL}": "Pro version (purchase on Polar; the checkout page is in English)", "有料版の購入ページ（Polar）：{PRO_URL}": "有料版の購入ページ（Polar・決済画面は英語）" };
+  for (const f of ["free-page-en.md", "free-page-ja.md"]) {
+    const COPY = path.join(root, "..", "tools-t5-2-pdfsplit", "copy", f);
+    if (!fs.existsSync(COPY)) continue;
+    const text = markup.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+    const lines = fs.readFileSync(COPY, "utf8").replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/, "").split("\n")
+      .map((l) => l.trim()).filter((l) => l && !/^\|[-| ]+\|$/.test(l));
+    const missing = [];
+    for (const l of lines) {
+      if (BUY[l]) { if (!markup.includes(`<a href="${sbuy[0]}" rel="noopener">${BUY[l]}</a>`)) missing.push(BUY[l]); continue; }
+      if (l.startsWith("|")) {
+        const cells = l.split("|").slice(1, -1).map((c) => c.trim().replace(/&/g, "&amp;").replace(/`([^`]+)`/g, "<code>$1</code>"));
+        const tag = cells[0] === "" ? "th" : "td";
+        const row = "<tr>" + cells.map((c) => `<${tag}>${c}</${tag}>`).join("") + "</tr>";
+        if (!markup.includes(row)) missing.push(cells.join("|"));
+      } else {
+        const body = l.replace(/^(#{1,2} |- |\d+\. )/, "").replace(/\*\*/g, "").replace(/`/g, "");
+        if (!text.includes(body)) missing.push(body.slice(0, 30));
+      }
+    }
+    check(`PDF分割：${f} の文と表がすべてそのまま入っている`, missing.join(" / "), "");
+  }
+  check("PDF分割：一覧ページからリンクがある", fs.readFileSync(path.join(root, "index.html"), "utf8").includes('<a href="pdf-split-by-list/">'), true);
+  check("PDF分割：サイトマップの日付は追加した日", sitemap.includes(`<loc>${BASE}pdf-split-by-list/</loc><lastmod>2026-12-27</lastmod>`), true);
 }
 
 Promise.all(pending).catch((e) => { fail++; console.log("NG   非同期の確認で例外: " + e.message); }).then(() => {

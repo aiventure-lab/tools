@@ -1,0 +1,47 @@
+# Licenses / ライセンス
+
+## Third-party software / 同梱する他者のソフトウェア
+
+| Name | Version | License | Copyright | License file | Included in |
+|---|---|---|---|---|---|
+| pdf-lib | 1.17.1 | MIT License | Copyright (c) 2019 Andrew Dillon | `LICENSE-pdf-lib.txt` | Free and Pro |
+| tslib (contained in the pdf-lib file) | as bundled by pdf-lib 1.17.1 | Apache License 2.0 | Copyright (c) Microsoft Corporation | `LICENSE-Apache-2.0.txt` | Free and Pro |
+| pako (contained in the pdf-lib file and in the JSZip file) | 1.0.x, as bundled (license texts taken from 1.0.11) | MIT License; the parts ported from zlib are under the zlib License | Copyright (C) 2014-2017 by Vitaly Puzrin and Andrei Tuputcyn; zlib: (C) 1995-2013 Jean-loup Gailly and Mark Adler | `LICENSE-pako.txt` (MIT), `pako-zlib-README.txt` (zlib License, full text, and both copyright notices) | Free and Pro |
+| @pdf-lib/standard-fonts (contained in the pdf-lib file) | 1.0.0 | MIT License | Copyright (c) 2018 Andrew Dillon | `LICENSE-standard-fonts.txt` | Free and Pro |
+| @pdf-lib/upng (contained in the pdf-lib file) | 1.0.1 | MIT License | Copyright (c) 2017 Photopea | `LICENSE-upng.txt` | Free and Pro |
+| JSZip | 3.10.1 | Dual-licensed under the MIT License or GPLv3. **This tool uses JSZip under the MIT License.** | Copyright (c) 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso | `LICENSE-jszip.markdown` | Pro only |
+| setimmediate (contained in the JSZip file) | 1.0.5 | MIT License | Copyright (c) 2012 Barnesandnoble.com, llc, Donavon West, and Domenic Denicola | `LICENSE-setimmediate.txt` | Pro only |
+| lie (contained in the JSZip file) | 3.3.0 | MIT License | Copyright (c) 2014-2018 Calvin Metcalf, Jordan Harband | `LICENSE-lie.md` | Pro only |
+| immediate (used by lie, contained in the JSZip file) | 3.0.6 | MIT License | Copyright (c) 2012 Barnesandnoble.com, llc, Donavon West, Domenic Denicola, Brian Cavalier | `LICENSE-immediate.txt` | Pro only |
+
+- This page is the free version. The files for the Pro version only (JSZip, setimmediate, lie, immediate and their license files) are not placed on this page. / このページは無料版です。有料版だけのファイル（JSZip・setimmediate・lie・immediate とそのライセンスのファイル）は、このページには置いていません。
+- The libraries are embedded in `list-pdf-splitter.html` without modification. The copyright and license comments at the top of each library (and the tslib notice inside pdf-lib) are kept as distributed.
+- The license files are included as published by each project, without modification.
+- Versions of the contained components are the versions declared by pdf-lib 1.17.1 / JSZip 3.10.1 (setimmediate, lie) and resolved for immediate; the exact versions inside the minified files were not separately verified.
+- pako: the JSZip file states "JSZip uses the library pako released under the MIT license" (https://github.com/nodeca/pako/blob/main/LICENSE). The pdf-lib file contains pako's deflate/inflate code ("pako deflate (from Nodeca project)").
+- `LICENSE-Apache-2.0.txt` is the Apache License, Version 2.0 as published at https://www.apache.org/licenses/LICENSE-2.0.txt .
+
+ライブラリは改変せずに `list-pdf-splitter.html` に埋め込んでいます。各ライブラリの先頭の著作権・ライセンスのコメント（pdf-lib の中の tslib の表示を含む）は、配布元のまま残しています。JSZip は MIT と GPLv3 の二重ライセンスで、このツールは MIT ライセンスを選んで使っています。無料版には JSZip を同梱していません。
+
+## Sources and SHA-256 / 取得元と SHA-256
+
+| File | Source | SHA-256 | Bytes |
+|---|---|---|---|
+| pdf-lib.min.js (pdf-lib 1.17.1) | https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js | 0f9a5cad07941f0826586c94e089d89b918c46e5c17cf2d5a3c6f666e3bc694f | 525099 |
+| LICENSE-pdf-lib.txt | https://unpkg.com/pdf-lib@1.17.1/LICENSE.md | f2c9fc00fdb66eb99ac156ba52d734af66d8d309f65753ae809ad34ee2883bcb | 1070 |
+| jszip.min.js (JSZip 3.10.1) | https://raw.githubusercontent.com/Stuk/jszip/v3.10.1/dist/jszip.min.js | acc7e41455a80765b5fd9c7ee1b8078a6d160bbbca455aeae854de65c947d59e | 97630 |
+| LICENSE-jszip.markdown | https://raw.githubusercontent.com/Stuk/jszip/v3.10.1/LICENSE.markdown | 566c953c6090b1218ca6217dd7359d45dde46581968586dc607d59a78af6a9c4 | 33753 |
+| LICENSE-Apache-2.0.txt | https://www.apache.org/licenses/LICENSE-2.0.txt | cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30 | 11358 |
+| LICENSE-pako.txt | https://unpkg.com/pako@1.0.11/LICENSE | a04665b3b2de56c66730c1f720f528175739e4104f79073614aa611da1e85539 | 1104 |
+| pako-zlib-README.txt | https://unpkg.com/pako@1.0.11/lib/zlib/README | d8b499598e43d755ea8918448128259ff01820c50d94d5a48c8883d0a594ddb1 | 2180 |
+| LICENSE-standard-fonts.txt | https://unpkg.com/@pdf-lib/standard-fonts@1.0.0/LICENSE.md | 45cc2bb9957ed43f5c7f5eb1912f9f670730394d614079510477cae626194649 | 1070 |
+| LICENSE-upng.txt | https://unpkg.com/@pdf-lib/upng@1.0.1/LICENSE | c1fb8861eca211bf5aea574358aba7039396c0c1824c2a1477cc126d398efd89 | 1065 |
+| LICENSE-setimmediate.txt | https://unpkg.com/setimmediate@1.0.5/LICENSE.txt | c4b4ad3a5746f1f5249a6dd90396ec519264e1bb02e01e48a6522c48a3a97cb4 | 1103 |
+| LICENSE-lie.md | https://unpkg.com/lie@3.3.0/license.md | 5c81b0caa98593408b03125efa25efe622341ed87ae55561968828cd887d64a4 | 1084 |
+| LICENSE-immediate.txt | https://unpkg.com/immediate@3.0.6/LICENSE.txt | 809e66de579fb7d92503848bbe6d1f348f4f6521a71e5d294fe7cc0c87a3b4ff | 1115 |
+
+## This tool / このツール自体
+
+All other code in `list-pdf-splitter.html` was written by AI Venture Lab. For the terms of use of this tool, see README.md.
+
+`list-pdf-splitter.html` のライブラリ以外の部分は AI Venture Lab の作成です。このツールの利用条件は README.md を見てください。
