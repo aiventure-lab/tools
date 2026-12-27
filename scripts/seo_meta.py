@@ -48,6 +48,10 @@ PAGES = {
     "table-diff/": dict(og="table-diff", title="新旧の表の差分チェッカー（キー列で照合・無料版）", lastmod="2026-12-27",
              desc="先月版と今月版の CSV・Excel（.xlsx）を社員番号や商品コードで突き合わせ、追加・削除・変更された行を一覧にします。登録不要、ファイルは外部に送信しません。無料版は各ファイルの先頭200行まで。",
              related=[]),
+    # このページは scripts/photo_report_web.py が products/tools-t5-5-photo/dist/free の無料版から作る。説明文は free-page-ja.md の検索向けの案に、無料版の上限を1文足したもの
+    "photo-report/": dict(og="photo-report", title="写真台帳メーカー（無料版）", lastmod="2026-12-27",
+             desc="工事・点検などの写真を読み込み、写真と説明欄（No.・撮影日・工種・説明）を並べた A4 の写真台帳を作って PDF に保存します。登録不要、写真は外部に送信しません。無料版は1回6枚まで、透かし入り。",
+             related=[]),
 }
 NAMES = {
     "note-fee/": "note 有料記事の手取り計算機", "fee-compare/": "販路別の手取り比較",
@@ -57,6 +61,7 @@ NAMES = {
     "excel-csv-merge/": "Excel・CSV まとめて集計（無料版）",
     "static-qr-labels/": "Static QR Batch & Labels（無料版）",
     "table-diff/": "新旧の表の差分チェッカー（無料版）",
+    "photo-report/": "写真台帳メーカー（無料版）",
 }
 
 # 検索エンジンの所有権の確認用 meta タグ（承認012②）。トップページだけに出す。

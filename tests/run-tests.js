@@ -101,7 +101,7 @@ check("縦方向に収まる", items.every((it) => it.y >= 0 && it.y + it.size <
 const BASE = "https://aiventure-lab.github.io/tools/";
 const root = path.join(__dirname, "..");
 const sitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
-const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "csv-invoice/", "invoice-tax-check/", "excel-csv-merge/", "static-qr-labels/", "table-diff/"];
+const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "csv-invoice/", "invoice-tax-check/", "excel-csv-merge/", "static-qr-labels/", "table-diff/", "photo-report/"];
 check("サイトマップのページ数", (sitemap.match(/<loc>/g) || []).length, pages.length);
 for (const pg of pages) {
   const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
@@ -796,6 +796,90 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   }
   check("差分：一覧ページからリンクがある", fs.readFileSync(path.join(root, "index.html"), "utf8").includes('<a href="table-diff/">'), true);
   check("差分：サイトマップの日付は追加した日", sitemap.includes(`<loc>${BASE}table-diff/</loc><lastmod>2026-12-27</lastmod>`), true);
+}
+
+// 16. 写真台帳メーカー（photo-report/、無料版）：scripts/photo_report_web.py が products/tools-t5-5-photo/dist/free から作る
+//     計測なし・CSP で通信を禁止・ツールのスクリプトは元のまま・購入は文字のリンク（Polar、UTM つき）・販売文は free-page-ja.md の文のまま
+{
+  const PD = path.join(root, "photo-report");
+  const pr = fs.readFileSync(path.join(PD, "index.html"), "utf8");
+  const UTM = "?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=t5-5";
+  const TOOL_LINK = "販売ページ（Polar・決済画面は英語）", COPY_LINK = "購入ページ（Polar・決済画面は英語）";
+  const SEND = "写真はこのブラウザの中だけで扱い、どこにも送信・保存しません（ページに外部への通信を禁止する設定〔Content-Security-Policy〕を入れています）。";
+  const csp = (pr.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/) || [])[1] || "";
+  check("写真台帳：CSP があり、既定は none・connect-src 'none'", /(^|; )default-src 'none'(;|$)/.test(csp) && /(^|; )connect-src 'none'(;|$)/.test(csp), true);
+  check("写真台帳：CSP は1つだけで、head の中にある", pr.split('http-equiv="Content-Security-Policy"').length - 1 === 1 && pr.indexOf("Content-Security-Policy") < pr.indexOf("</head>"), true);
+  check("写真台帳：外部の script・stylesheet・iframe・画像を読み込まない", /<script[^>]+src=|<link[^>]+stylesheet|<iframe|<img[^>]+src="https?:|url\(\s*["']?https?:/.test(pr), false);
+  check("写真台帳：無料版である", pr.includes('free: { label: "無料版", maxPhotos: 6') && pr.includes('id="freeNote"'), true);
+  check("写真台帳：送信・計測の処理がない", /sendBeacon|\bfetch\(|XMLHttpRequest|WebSocket|EventSource|aivl-count|workers\.dev/.test(pr), false);
+  // 写真の縮小に new Image() を使う（読み込んだファイルの blob: URL）。画像の読み込み先は CSP で data: と blob: だけに限られている
+  check("写真台帳：画像の読み込み先は CSP で data: と blob: だけ", /(^|; )img-src data: blob:(;|$)/.test(csp), true);
+  check("写真台帳：Cookie・保存領域を使わない", /document\.cookie|localStorage|sessionStorage|indexedDB/.test(pr), false);
+  check("写真台帳：計測なしの1行と UTM の説明がある", pr.includes("このページには計測を入れていません（外部への通信なし）。有料版の購入ページへのリンクには、このページから来たことを示す固定の文字（utm_source など）を付けています。個人を識別する情報は含みません。"), true);
+  // 写真を送らないことは、CSP の裏付けの範囲で書く（画面の上部の文と説明の文）。Web ページで「オフライン」「インターネットに接続しません」と書かない
+  check("写真台帳：送信しない旨は CSP を根拠にした文", pr.includes(SEND) && pr.includes("読み込んだ写真は、このブラウザの中だけで扱い、どこにも送信・保存しません（ページに外部への通信を禁止する設定〔Content-Security-Policy〕を入れています）。"), true);
+  check("写真台帳：「オフライン版」「インターネットに接続しません」と書かない（有料版の zip の説明を除く）", /オフライン版|インターネットに接続しません/.test(pr.replace("（インターネットに接続しない）", "")), false);
+  check("写真台帳：「回避できない」「動作確認済み」と書かない", /回避できない|回避できません|動作確認済み/.test(pr), false);
+  check("写真台帳：人による印刷画面・フォルダ選択の操作は未確認、の記載がある", pr.includes("次のことは確かめていません：印刷の画面とファイル選択・フォルダ選択の画面の人による操作"), true);
+  check("写真台帳：透かし入りの台帳をそのまま提出しない旨がある", pr.includes("<strong>透かし入りの台帳は、そのまま提出しないでください。</strong>"), true);
+  check("写真台帳：窓の杜の掲載実績（A1 のもの）を載せない", /窓の杜|forest\.watch/.test(pr), false);
+  const hrefs = [...pr.matchAll(/<a href="([^"]*)" rel="noopener">([^<]*)<\/a>/g)].filter((m) => m[2] === TOOL_LINK || m[2] === COPY_LINK).map((m) => m[1]);
+  const pend = pr.includes("__POLAR_URL__");
+  check("写真台帳：購入リンクは2か所（画面の欄・説明の表の下）で、同じ URL・UTM つき", hrefs.length === 2 && hrefs[0] === hrefs[1] && hrefs[0].endsWith(UTM), true);
+  check("写真台帳：購入リンクの先は Polar の購入用リンクか、未定の間の __POLAR_URL__", /^(https:\/\/buy\.polar\.sh\/[A-Za-z0-9_\-]+|__POLAR_URL__)\?/.test(hrefs[0] || ""), true);
+  check("写真台帳：__POLAR_URL__ は購入リンクの2か所のほかにない", pr.split("__POLAR_URL__").length - 1, pend ? 2 : 0);
+  if (pend) console.log("保留 写真台帳：購入 URL が未定のため __POLAR_URL__ のまま。公開の前に build.py --pro-url で元を作り直し、python scripts/photo_report_web.py で作り直す");
+  const ext = [...pr.replace(/<script>[\s\S]*?<\/script>/g, "").matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && u !== hrefs[0]);
+  check("写真台帳：自サイトと購入ページ以外の外部 URL がない", ext.join(" "), "");
+  // 説明と footer は .app の中（印刷では .app が隠れ、台帳の PDF に出ない）
+  const appEnd = pr.indexOf('</div>\n<div id="preview"></div>');
+  check("写真台帳：説明と footer は .app の中にある（印刷に出ない）", pr.indexOf('<div class="app">') < pr.indexOf('<section class="card doc">') && pr.lastIndexOf("</footer>") < appEnd && appEnd > 0 && pr.includes("    .app { display: none; }"), true);
+  check("写真台帳：footer にツール集のトップへのリンク", /<footer class="hint">\n {4}<a href="\.\.\/">AI Venture Lab の無料ツール<\/a>/.test(pr), true);
+  check("写真台帳：フォルダには index.html だけ（.md・未確認の zip を置かない）", fs.readdirSync(PD).join(","), "index.html");
+  check("写真台帳：viewport の指定", pr.includes('<meta name="viewport" content="width=device-width, initial-scale=1">'), true);
+  const SRC = path.join(root, "..", "tools-t5-5-photo", "dist", "free", "photo-ledger-maker.html");
+  if (fs.existsSync(SRC)) {
+    const src = fs.readFileSync(SRC, "utf8");
+    const scripts = (h) => [...h.matchAll(/<script>[\s\S]*?<\/script>/g)].map((m) => m[0]);
+    const a = scripts(pr), b = scripts(src);
+    check("写真台帳：script は元の無料版と同じ（数と中身）", a.length === b.length && a.length > 0 && a.every((x, i) => x === b[i]), true);
+    check("写真台帳：CSP は元の無料版と同じ", src.includes(`content="${csp}"`), true);
+    const ids = (h) => [...h.replace(/<script>[\s\S]*?<\/script>/g, "").matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    check("写真台帳：画面の要素（id）は元と同じ", JSON.stringify(ids(pr)), JSON.stringify(ids(src)));
+    // 足した部分（検索向けの head・説明の section・footer・追加の CSS）を除き、決めた4か所の置き換えを元に当てると、元と同じになる
+    const stripped = pr
+      .replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->\n/, "")
+      .replace(/ {2}<section class="card doc">[\s\S]*?<\/section>\n/g, "")
+      .replace(/ {2}<footer class="hint">[\s\S]*?<\/footer>\n/, "")
+      .replace(/ {2}\/\* 公開ページで足した説明と footer[\s\S]*?(?=<\/style>)/, "");
+    const expected = src
+      .replace(/写真台帳メーカー（オフライン版）/g, "写真台帳メーカー（無料版）")
+      .replace("写真はこのパソコンのブラウザの中だけで扱い、どこにも送信・保存しません（インターネットに接続しません）。", SEND)
+      .replace(/<a href="[^"]*" rel="noopener">販売ページ<\/a>/, `<a href="${hrefs[0]}" rel="noopener">${TOOL_LINK}</a>`);
+    const norm = (h) => h.replace(/\n\s*\n/g, "\n");
+    check("写真台帳：足した部分を除くと、元の無料版に決めた置き換えを当てたものと同じ", norm(stripped) === norm(expected), true);
+  }
+  const COPY = path.join(root, "..", "tools-t5-5-photo", "copy", "free-page-ja.md");
+  if (fs.existsSync(COPY)) {
+    const text = pr.replace(/<script>[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+    const lines = fs.readFileSync(COPY, "utf8").replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/, "").split("\n")
+      .map((l) => l.trim()).filter((l) => l && !/^\|[-| ]+\|$/.test(l));
+    const missing = [];
+    for (const l of lines) {
+      if (l.startsWith("|")) {
+        const cells = l.split("|").slice(1, -1).map((c) => c.trim());
+        const tag = cells[0] === "" ? "th" : "td";
+        const row = "<tr>" + cells.map((c) => `<${tag}>${c}</${tag}>`).join("") + "</tr>";
+        if (!pr.includes(row)) missing.push(cells.join("|"));
+      } else {
+        const body = l.replace(/^(#{1,2} |- |\d+\. )/, "").replace(/\*\*/g, "").replace("[購入ページ（Polar）]({PRO_URL})", COPY_LINK);
+        if (!text.includes(body)) missing.push(body.slice(0, 30));
+      }
+    }
+    check("写真台帳：free-page-ja.md の文と表がすべてそのまま入っている", missing.join(" / "), "");
+  }
+  check("写真台帳：一覧ページからリンクがある", fs.readFileSync(path.join(root, "index.html"), "utf8").includes('<a href="photo-report/">'), true);
+  check("写真台帳：サイトマップの日付は追加した日", sitemap.includes(`<loc>${BASE}photo-report/</loc><lastmod>2026-12-27</lastmod>`), true);
 }
 
 Promise.all(pending).catch((e) => { fail++; console.log("NG   非同期の確認で例外: " + e.message); }).then(() => {

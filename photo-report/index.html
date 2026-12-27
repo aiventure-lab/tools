@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- seo:start -->
+<meta name="description" content="工事・点検などの写真を読み込み、写真と説明欄（No.・撮影日・工種・説明）を並べた A4 の写真台帳を作って PDF に保存します。登録不要、写真は外部に送信しません。無料版は1回6枚まで、透かし入り。">
+<link rel="canonical" href="https://aiventure-lab.github.io/tools/photo-report/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AI Venture Lab の無料ツール">
+<meta property="og:locale" content="ja_JP">
+<meta property="og:title" content="写真台帳メーカー（無料版）">
+<meta property="og:description" content="工事・点検などの写真を読み込み、写真と説明欄（No.・撮影日・工種・説明）を並べた A4 の写真台帳を作って PDF に保存します。登録不要、写真は外部に送信しません。無料版は1回6枚まで、透かし入り。">
+<meta property="og:url" content="https://aiventure-lab.github.io/tools/photo-report/">
+<meta property="og:image" content="https://aiventure-lab.github.io/tools/assets/og/photo-report.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<!-- seo:end -->
+<title>写真台帳メーカー（無料版）</title>
+<style>
+  body { font-family: "Yu Gothic UI", "Meiryo", system-ui, sans-serif; margin: 0; background: #f3f4f6; color: #111827; }
+  .app { max-width: 1000px; margin: 0 auto; padding: 16px; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px 16px; margin: 12px 0; }
+  h1.apptitle { font-size: 1.3rem; margin: 8px 0 4px; }
+  h2 { font-size: 1.05rem; margin: 0 0 8px; }
+  label { font-size: .85rem; color: #374151; }
+  input[type=text], select, textarea { box-sizing: border-box; padding: 5px; border: 1px solid #9ca3af; border-radius: 6px; font-size: .9rem; font-family: inherit; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+  .grid label { display: block; }
+  .grid input[type=text], .grid select { width: 100%; }
+  .hint { color: #6b7280; font-size: .82rem; }
+  .warn { color: #92400e; font-size: .85rem; }
+  .err { color: #b91c1c; font-size: .85rem; }
+  button { padding: 7px 12px; border-radius: 6px; border: 1px solid #2563eb; background: #2563eb; color: #fff; cursor: pointer; font-size: .9rem; }
+  button.sub { background: #fff; color: #2563eb; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .drop { border: 2px dashed #9ca3af; border-radius: 8px; padding: 18px; text-align: center; color: #374151; }
+  .drop.over { border-color: #2563eb; background: #eff6ff; }
+  .file-btn { display: inline-block; padding: 7px 12px; border: 1px solid #2563eb; border-radius: 6px; color: #2563eb; cursor: pointer; font-size: .9rem; margin: 4px; }
+  .file-btn input { display: none; }
+  ul.msgs { margin: 6px 0; padding-left: 20px; font-size: .85rem; max-height: 180px; overflow: auto; }
+  table.cmp { border-collapse: collapse; font-size: .85rem; width: 100%; }
+  table.cmp th, table.cmp td { border: 1px solid #e5e7eb; padding: 4px 8px; text-align: left; }
+  #list { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  #list td, #list th { border-bottom: 1px solid #e5e7eb; padding: 4px; vertical-align: top; text-align: left; }
+  #list img { width: 64px; height: 48px; object-fit: contain; background: #f3f4f6; }
+  #list input[type=text] { width: 100%; }
+  #list textarea { width: 100%; height: 3.2em; resize: vertical; }
+  #list .nm { word-break: break-all; max-width: 180px; }
+  #list .ops button { padding: 2px 6px; font-size: .8rem; margin: 1px; }
+  .pro-only[hidden] { display: none !important; }
+  /* 台帳のページ（A4。単位は mm。位置は core.js の computeLayout が決める） */
+  #preview { padding: 8px 0 24px; }
+  .sheet { position: relative; background: #fff; margin: 12px auto; box-shadow: 0 1px 4px rgba(0,0,0,.18); overflow: hidden; break-after: page; page-break-after: always; color: #000; }
+  .sheet .hd { position: absolute; display: flex; justify-content: space-between; align-items: flex-end; border-bottom: .4mm solid #000; font-size: 10.5pt; font-weight: bold; }
+  .sheet .ph { position: absolute; border: .25mm solid #555; box-sizing: border-box; background: #fff; }
+  .sheet .ph img { position: absolute; display: block; }
+  /* 説明欄：枠の高さは固定（中身で伸びない）。収まらない文字は fitCaptions が小さくし、それでも収まらなければ画面で知らせる */
+  .sheet .cap { position: absolute; box-sizing: border-box; border: .25mm solid #555; display: flex; flex-direction: column; font-size: 9pt; line-height: 1.2; overflow: hidden; }
+  .sheet .cap .r { display: flex; flex: none; height: 6.5mm; border-bottom: .25mm solid #555; overflow: hidden; }
+  .sheet .cap .r.note { flex: 1 1 auto; height: auto; min-height: 0; border-bottom: none; }
+  .sheet .cap .k { flex: none; width: 14mm; box-sizing: border-box; padding: .8mm 1.5mm; background: #f3f4f6; white-space: nowrap; border-right: .25mm solid #555; }
+  .sheet .cap .v { flex: 1 1 0; min-width: 0; box-sizing: border-box; padding: .8mm 1.5mm; white-space: pre-wrap; word-break: break-all; overflow: hidden; }
+  .sheet .cap .v.no { flex: 0 0 10mm; border-right: .25mm solid #555; }
+  .sheet .cap-below { font-size: 8pt; }
+  .sheet .cap-below .r { height: 5.5mm; }
+  .sheet .cap-below .k { width: 11mm; padding: .6mm 1.2mm; }
+  .sheet .cap-below .v { padding: .6mm 1.2mm; }
+  @media screen { .sheet .cap .v.over { outline: .6mm solid #dc2626; outline-offset: -.6mm; } }
+  .sheet .pno { position: absolute; left: 0; text-align: center; font-size: 9pt; }
+  .sheet .wm { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 72pt; font-weight: bold; color: rgba(37,99,235,.13); transform: rotate(-30deg); pointer-events: none; }
+  .sheet .wm-foot { position: absolute; right: 10mm; bottom: 3mm; font-size: 8pt; color: #555; }
+  .sheet .cover { position: absolute; left: 25mm; right: 25mm; top: 60mm; }
+  .sheet .cover h1 { text-align: center; font-size: 26pt; letter-spacing: .4em; margin: 0 0 18mm; }
+  .sheet .cover table { width: 100%; border-collapse: collapse; font-size: 12pt; }
+  .sheet .cover th, .sheet .cover td { border: .3mm solid #333; padding: 3mm 4mm; text-align: left; }
+  .sheet .cover th { width: 32mm; background: #f3f4f6; font-weight: normal; }
+  @media print {
+    body { background: #fff; }
+    .app { display: none; }
+    #preview { padding: 0; }
+    .sheet { margin: 0; box-shadow: none; }
+    .sheet, .sheet * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  /* 公開ページで足した説明と footer（scripts/photo_report_web.py）。印刷では .app ごと隠れる */
+  .doc p, .doc li { font-size: .9rem; line-height: 1.7; }
+  .doc ul, .doc ol { padding-left: 22px; margin: 6px 0; }
+  .doc table.cmp { border-collapse: collapse; font-size: .85rem; }
+  .doc table.cmp th, .doc table.cmp td { border: 1px solid #e5e7eb; padding: 4px 6px; text-align: left; vertical-align: top; }
+  .doc table.cmp th { background: #f3f4f6; }
+  .scroll-x { overflow-x: auto; }
+  .app footer { margin: 16px 0 24px; }
+  .doc a, .app footer a, #proLink a { color: #2453b3; }
+</style>
+<style id="pageStyle">@page { size: A4 portrait; margin: 0; }</style>
+</head>
+<body>
+<div class="app">
+  <h1 class="apptitle">写真台帳メーカー（無料版）</h1>
+  <p class="hint">この版：<strong id="editionName"></strong>。写真はこのブラウザの中だけで扱い、どこにも送信・保存しません（ページに外部への通信を禁止する設定〔Content-Security-Policy〕を入れています）。</p>
+
+  <section class="card doc">
+    <h2>写真台帳メーカー（無料版）</h2>
+    <p><strong>工事・点検・現状確認などの写真を読み込み、写真と説明欄（No.・撮影日・工種・説明）を並べた A4 の写真台帳を作って、ブラウザの印刷で PDF に保存するツールの無料版です。</strong> アカウントの登録は要りません。</p>
+    <ul>
+      <li>読み込んだ写真は、このブラウザの中だけで扱い、どこにも送信・保存しません（ページに外部への通信を禁止する設定〔Content-Security-Policy〕を入れています）。</li>
+      <li>位置情報（GPS）は読み取りません。表示も出力もしません。台帳には、ブラウザの中で縮小し、EXIF を含まない JPEG に作り直した画像を使います（元の写真のファイルは変更しません。元のファイルに入っている位置情報はそのまま残ります）。</li>
+      <li>縦の写真と横の写真が混ざっていても、縦横比を保ったまま枠に収めます。</li>
+    </ul>
+    <p>無料版では、1回6枚まで、1ページ3枚（写真の右に説明欄）の台帳を作れます。各ページに「無料版」の透かしが入ります。<strong>透かし入りの台帳は、そのまま提出しないでください。</strong></p>
+  </section>
+
+  <div class="card">
+    <h2>1. 写真を読み込む</h2>
+    <div class="drop" id="drop">
+      写真（JPEG・PNG）のファイルを、ここにドラッグ＆ドロップ<br>
+      <label class="file-btn">ファイルを選ぶ<input type="file" id="files" multiple accept="image/*,.heic,.heif"></label>
+      <label class="file-btn">フォルダを選ぶ<input type="file" id="folder" webkitdirectory multiple></label>
+      <button class="sub" id="clear" type="button">写真をすべて外す</button>
+    </div>
+    <p class="hint" id="limitNote"></p>
+    <p class="hint" id="progress" aria-live="polite"></p>
+    <ul class="msgs err" id="skipped"></ul>
+    <ul class="msgs warn" id="warnings"></ul>
+  </div>
+
+  <div class="card pro-only" id="csvCard">
+    <h2>2. 説明の CSV を読み込む（任意）</h2>
+    <p class="hint">1行目を見出し（ファイル名・工種・説明・撮影日）にした CSV を読み込むと、ファイル名で写真に対応づけて説明を入れます。UTF-8・Shift_JIS のどちらでも読めます。</p>
+    <label class="file-btn">CSV を選ぶ<input type="file" id="csv" accept=".csv,text/csv"></label>
+    <p class="hint" id="csvSummary"></p>
+    <ul class="msgs warn" id="csvNotes"></ul>
+  </div>
+
+  <div class="card">
+    <h2>3. 台帳の設定</h2>
+    <div class="grid">
+      <label>件名（各ページの上に表示）<input type="text" id="s-title" maxlength="200" placeholder="例：〇〇邸 外壁改修工事（架空）"></label>
+      <label>1ページの枚数<select id="s-layout"></select></label>
+      <label>用紙の向き（A4）<select id="s-orientation"><option value="portrait">縦</option><option value="landscape">横</option></select></label>
+      <label class="pro-only"><input type="checkbox" id="s-pageNumbers"> ページ番号を入れる</label>
+      <label class="pro-only"><input type="checkbox" id="s-cover"> 表紙を付ける</label>
+      <span></span>
+      <label class="pro-only">場所（表紙）<input type="text" id="s-place" maxlength="200"></label>
+      <label class="pro-only">期間（表紙）<input type="text" id="s-period" maxlength="200" placeholder="例：2027-01-10〜2027-01-31"></label>
+      <label class="pro-only">作成者（表紙）<input type="text" id="s-author" maxlength="200"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>4. 写真の並びと説明</h2>
+    <p>
+      <button class="sub pro-only" id="sortDate" type="button">撮影日の順に並べる</button>
+      <button class="sub" id="sortName" type="button">ファイル名の順に並べる</button>
+      <span class="hint">1枚ずつは ↑ ↓ で動かせます。撮影日は印刷にそのまま出ます（直せます）。</span>
+    </p>
+    <table id="list"><thead><tr><th>No.</th><th></th><th>ファイル名</th><th>撮影日</th><th>工種</th><th>説明</th><th></th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <div class="card">
+    <h2>5. 印刷・PDF に保存</h2>
+    <p>
+      <button id="print" type="button" disabled>台帳を印刷（PDF に保存）</button>
+      <button class="sub" id="saveWork" type="button" disabled>作業内容を保存（JSON）</button>
+      <label class="file-btn">作業内容を読み込む<input type="file" id="loadWork" accept=".json,application/json"></label>
+    </p>
+    <p class="hint">印刷の画面で、プリンターに「PDF に保存」（または「Microsoft Print to PDF」）、用紙を A4、余白を「なし」または「既定」、「背景のグラフィック」をオンにしてください。作業内容のファイルには写真そのものは入りません（ファイル名・並び・説明だけ）。次回は同じ写真を読み込んでから、このファイルを読み込みます。</p>
+    <p class="hint" id="summary"></p>
+    <ul class="msgs err" id="fitNotes"></ul>
+    <ul class="msgs warn" id="workNotes"></ul>
+    <p class="hint" id="freeNote">無料版：1回6枚まで、1ページ3枚のみ、各ページに「無料版」の透かしが入ります。有料版は枚数の上限なし、透かしなし、1・2・3・4・6枚のレイアウト、表紙、ページ番号、撮影日（EXIF）の自動入力と並べ替え、CSV からの説明の一括入力に対応します。</p>
+    <p class="hint" id="proLink">有料版（買い切り）：<a href="__POLAR_URL__?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=t5-5" rel="noopener">販売ページ（Polar・決済画面は英語）</a></p>
+  </div>
+  <p class="hint">提出先（発注者・元請けなど）の様式への適合は保証しません。提出先の様式を確認してください。電子小黒板・改ざん検知（公共工事の電子納品の要件）には対応していません。台帳の PDF に位置情報（GPS）は入りません。</p>
+  <p class="hint">写真台帳メーカー v1.0 ／ AI Venture Lab：このツールは AI エージェント（Claude）が作成しました。Claude は Anthropic 社の商標です。</p>
+
+  <section class="card doc">
+    <h2>使い方</h2>
+    <ol>
+      <li>「1. 写真を読み込む」で、写真（JPEG・PNG）を選びます。「ファイルを選ぶ」「フォルダを選ぶ」を使うか、写真のファイルを画面にドラッグ＆ドロップします（6枚まで。7枚目以降は読み込まず、画面にそのことを表示します）。</li>
+      <li>「3. 台帳の設定」で、件名と用紙の向き（A4 の縦・横）を選びます。</li>
+      <li>「4. 写真の並びと説明」で、撮影日・工種・説明を入力します。「ファイル名の順に並べる」か、1枚ずつの ↑ ↓ で並べ替えられます。説明が長くて欄に収まらないときは文字を自動で小さくし（6pt まで）、それでも収まらない欄はプレビューで赤い枠と一覧で知らせます（収まらない部分は印刷されません）。</li>
+      <li>「台帳を印刷（PDF に保存）」を押します。印刷の画面で、プリンターに「PDF に保存」（または「Microsoft Print to PDF」）、用紙を A4、余白を「なし」または「既定」にし、「背景のグラフィック」をオンにしてください。</li>
+    </ol>
+    <p>並び・説明・設定は「作業内容を保存（JSON）」で保存できます（写真そのものは入りません）。</p>
+  </section>
+  <section class="card doc">
+    <h2>無料版と有料版の違い</h2>
+    <div class="scroll-x"><table class="cmp">
+      <tr><th></th><th>無料版（このページ）</th><th>有料版（2,200円・買い切り）</th></tr>
+      <tr><td>1回に使える写真</td><td>6枚まで</td><td>枚数の上限なし</td></tr>
+      <tr><td>「無料版」の透かし</td><td>各ページに入る</td><td>なし</td></tr>
+      <tr><td>1ページの枚数</td><td>3枚のみ</td><td>1・2・3・4・6枚</td></tr>
+      <tr><td>用紙（A4 の縦・横）</td><td>使える</td><td>使える</td></tr>
+      <tr><td>表紙（件名・場所・期間・作成者）</td><td>なし</td><td>あり</td></tr>
+      <tr><td>ページ番号</td><td>なし</td><td>あり</td></tr>
+      <tr><td>撮影日（EXIF）の自動入力と、撮影日の順の並べ替え</td><td>なし（撮影日は手で入力）</td><td>あり</td></tr>
+      <tr><td>説明の CSV（ファイル名・工種・説明・撮影日）の一括読み込み</td><td>なし</td><td>あり</td></tr>
+      <tr><td>ファイル名の順・手動（↑↓）の並べ替え、作業内容の保存と読み込み</td><td>使える</td><td>使える</td></tr>
+      <tr><td>使い方</td><td>このページで使う</td><td>zip をダウンロードし、中の HTML ファイルを手元のブラウザで開いて使う（インターネットに接続しない）</td></tr>
+    </table></div>
+    <p>有料版の「枚数の上限なし」は、ツールの側で制限していないという意味です。300枚（1枚 約5MB）の読み込みは、当社の試験（Windows 11、Core i5-12400）では約1〜4分（58〜205秒）でした。パソコンの性能と混み具合で大きく変わります。</p>
+    <p><strong>有料版</strong>：<a href="__POLAR_URL__?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=t5-5" rel="noopener">購入ページ（Polar・決済画面は英語）</a></p>
+  </section>
+  <section class="card doc">
+    <h2>提出先の様式について</h2>
+    <ul>
+      <li>提出先（発注者・元請け・管理会社など）の様式への適合は保証しません。提出の前に、提出先の様式を確認してください。</li>
+      <li>電子小黒板・改ざん検知・電子納品の形式には対応していません。</li>
+    </ul>
+  </section>
+  <section class="card doc">
+    <h2>読み込めないファイル</h2>
+    <ul>
+      <li>HEIC（iPhone の標準の形式）・AVIF・RAW。JPEG にしてから読み込んでください。</li>
+      <li>JPEG・PNG 以外のファイル、壊れている JPEG。読み込まなかった理由を画面に表示します。</li>
+    </ul>
+  </section>
+  <section class="card doc">
+    <h2>動作を確かめた環境</h2>
+    <ul>
+      <li>Windows 11 Home の Microsoft Edge 159（2026-12-27。画面を表示しない headless の Edge を自動で操作して確認）。</li>
+      <li>次のことは確かめていません：印刷の画面とファイル選択・フォルダ選択の画面の人による操作、画面を表示した通常の Edge での目視／フォルダのドラッグ＆ドロップ／実際のカメラやスマートフォンで撮った写真／Microsoft Edge 以外のブラウザ、Mac、スマートフォン。</li>
+    </ul>
+  </section>
+  <section class="card doc">
+    <h2>ご利用にあたって</h2>
+    <ul>
+      <li>台帳の内容は、提出の前に必ずご自身で確かめてください。このツールの利用によって生じた損害について、作者は責任を負いかねます。</li>
+      <li>ご自身の業務（個人・法人を問わず）で無料で使えます。ツールのファイルの再販売と、作者（AI Venture Lab）が登録した配布先以外での再配布は禁止します。</li>
+      <li>無料版には、個別のお問い合わせの窓口を設けていません。</li>
+      <li>このツールは AI Venture Lab の AI エージェント（Claude）が作成しました。Microsoft・Apple・Anthropic の各社とは関係のない非公式のツールです。Microsoft Edge は Microsoft Corporation の、iPhone は Apple Inc. の、Claude は Anthropic 社の商標または登録商標です。</li>
+    </ul>
+  </section>
+  <footer class="hint">
+    <a href="../">AI Venture Lab の無料ツール</a> ／ このページには計測を入れていません（外部への通信なし）。有料版の購入ページへのリンクには、このページから来たことを示す固定の文字（utm_source など）を付けています。個人を識別する情報は含みません。
+  </footer>
+</div>
+<div id="preview"></div>
+<script>
+// 写真台帳メーカーの中核の処理（画面に依存しない）。ブラウザでは PhotoCore、Node のテストでは require で使う。
+// 外部への通信はしない。写真の中身はブラウザの中だけで扱う。
+// 有料版だけの部分（目印のコメントで囲んだ所）は、無料版を作るとき（build.py）に取り除く（無料版の上限を処理側でも守るため）。
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  // 画面からの代入（コンソールでの PhotoCore = … など）で差し替えられないよう、書き換えできない形で置く
+  else Object.defineProperty(root, "PhotoCore", { value: factory(), writable: false, configurable: false, enumerable: true });
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  const EDITIONS = {
+    free: { label: "無料版", maxPhotos: 6, layouts: ["3"], watermark: true, cover: false, pageNumbers: false, exif: false, csv: false },
+  };
+  // 中の配列・オブジェクトまで凍結する（開発者ツールのコンソールから無料版の上限を書き換えられないように。qa 2026-12-27 の指摘）
+  function deepFreeze(o) {
+    if (o && typeof o === "object" && !Object.isFrozen(o)) { Object.freeze(o); for (const k of Object.keys(o)) deepFreeze(o[k]); }
+    return o;
+  }
+  deepFreeze(EDITIONS);
+  // 外に見せるのは写し（凍結済み）。処理は内側の EDITIONS だけを見る
+  const deepCopy = (o) => (Array.isArray(o) ? o.map(deepCopy)
+    : o && typeof o === "object" ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, deepCopy(v)])) : o);
+  // 知らない版の名前（書き換えなど）は無料版として扱う
+  function edition(name) { return Object.prototype.hasOwnProperty.call(EDITIONS, name) ? EDITIONS[name] : EDITIONS.free; }
+
+  // ---------- バイト列の読み取り ----------
+  const u16 = (b, o, le) => (le ? b[o] | (b[o + 1] << 8) : (b[o] << 8) | b[o + 1]);
+  const u32 = (b, o, le) => (le
+    ? (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16)) + b[o + 3] * 16777216
+    : b[o] * 16777216 + ((b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]));
+  const ascii = (b, o, n) => { let s = ""; for (let i = 0; i < n && o + i < b.length; i++) s += String.fromCharCode(b[o + i]); return s; };
+
+  // ファイルの先頭のバイトで種類を判定する（拡張子は信用しない）
+  function sniff(b) {
+    if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpeg";
+    if (b.length >= 8 && b[0] === 0x89 && ascii(b, 1, 3) === "PNG" && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a) return "png";
+    if (b.length >= 12 && ascii(b, 4, 4) === "ftyp") {
+      const brand = ascii(b, 8, 4);
+      if (/^(heic|heix|hevc|hevx|heim|heis|mif1|msf1)$/.test(brand)) return "heic";
+      if (/^(avif|avis)$/.test(brand)) return "avif";
+    }
+    return "unknown";
+  }
+
+  // 非対応の理由（一覧に出す文）
+  function unsupportedReason(kind) {
+    if (kind === "heic") return "HEIC 形式には対応していません（ブラウザで読めないため）。iPhone の「設定 → カメラ → フォーマット → 互換性優先」で JPEG にするか、JPEG に変換してから読み込んでください";
+    if (kind === "avif") return "AVIF 形式には対応していません。JPEG か PNG にしてから読み込んでください";
+    return "JPEG・PNG の画像ではありません";
+  }
+
+  // PNG の幅と高さ（IHDR）
+  function scanPng(b) {
+    if (b.length < 24 || ascii(b, 12, 4) !== "IHDR") return { ok: false, error: "PNG の構造が正しくありません" };
+    const width = u32(b, 16, false), height = u32(b, 20, false);
+    if (!width || !height) return { ok: false, error: "PNG の大きさが 0 です" };
+    return { ok: true, width, height };
+  }
+
+  // JPEG の先頭を走査し、構造・大きさ（SOF）・EXIF の場所を調べる。
+  // complete：b がファイル全体か（false なら先頭の一部だけ。範囲を超えた分は判定せず、ブラウザの読み込みに任せる）
+  function scanJpeg(b, complete) {
+    const res = { ok: false, width: 0, height: 0, exif: null };
+    if (sniff(b) !== "jpeg") return { ...res, error: "JPEG ではありません" };
+    let o = 2;
+    while (o + 4 <= b.length) {
+      if (b[o] !== 0xff) return { ...res, error: "JPEG の構造が正しくありません（壊れている可能性）" };
+      const m = b[o + 1];
+      if (m === 0xff) { o++; continue; }                                   // 埋め草のバイト
+      if (m === 0x01 || (m >= 0xd0 && m <= 0xd8)) { o += 2; continue; }     // 長さを持たないマーカー
+      if (m === 0xd9) return { ...res, error: "画像のデータがありません（壊れている可能性）" };
+      const len = u16(b, o + 2, false);
+      if (len < 2) return { ...res, error: "JPEG の構造が正しくありません（壊れている可能性）" };
+      const end = o + 2 + len;
+      if (m === 0xda) {                                                     // SOS：ここから画像のデータ
+        if (!res.width || !res.height) return { ...res, error: "画像の大きさの情報がありません（壊れている可能性）" };
+        return { ...res, ok: true };
+      }
+      if (end > b.length) {
+        if (complete) return { ...res, error: "ファイルが途中で切れています（壊れている可能性）" };
+        return { ...res, ok: true, partial: true };                          // 先頭の読み取り範囲が足りないだけ
+      }
+      const isSof = m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc;
+      if (isSof && len >= 7) { res.height = u16(b, o + 5, false); res.width = u16(b, o + 7, false); }
+      if (m === 0xe1 && !res.exif && len >= 8 && ascii(b, o + 4, 6) === "Exif\0\0") res.exif = { start: o + 10, end };
+      o = end;
+    }
+    if (complete) return { ...res, error: "ファイルが途中で切れています（壊れている可能性）" };
+    return { ...res, ok: true, partial: true };
+  }
+
+  // ファイルの末尾に JPEG の終わり（FF D9）があるか。無ければ途中で切れている可能性がある（読み込みは続け、注意を出す）
+  function hasJpegEnd(tail) {
+    for (let i = tail.length - 2; i >= 0; i--) if (tail[i] === 0xff && tail[i + 1] === 0xd9) return true;
+    return false;
+  }
+
+
+  // ファイルの更新日時（ミリ秒）→ 並べ替え用の文字列（端末の時刻）。撮影日の代わりに並べ替えだけに使い、台帳には印刷しない
+  function mtimeKey(ms) {
+    if (!Number.isFinite(ms) || ms <= 0) return "";
+    const d = new Date(ms), p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+
+  // 利用者が入力した日付（"2026-12-01"、"2026/12/1 9:30"、"2026年12月1日"）を "2026-12-01"（時刻があれば " 09:30"）にそろえる
+  function normalizeDate(s) {
+    const t = String(s || "").trim().replace(/[０-９／：]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0));
+    if (!t) return { value: "" };
+    const m = /^(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})日?(?:[ T]+(\d{1,2}):(\d{2})(?::\d{2})?)?$/.exec(t);
+    if (!m) return { error: `日付の形が読めません：${t}` };
+    const y = +m[1], mo = +m[2], d = +m[3];
+    const last = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+    if (mo < 1 || mo > 12 || d < 1 || d > last) return { error: `存在しない日付です：${t}` };
+    const p = (n) => String(n).padStart(2, "0");
+    let v = `${y}-${p(mo)}-${p(d)}`;
+    if (m[4] !== undefined) {
+      if (+m[4] > 23 || +m[5] > 59) return { error: `時刻が正しくありません：${t}` };
+      v += ` ${p(+m[4])}:${m[5]}`;
+    }
+    return { value: v };
+  }
+  const dateSortKey = (v) => (v ? v.replace(" ", "T") + (v.length > 10 ? ":00" : "T00:00:00") : "");
+
+  // ---------- 無料版の上限（処理側でも守る） ----------
+  // いまの枚数 current に incoming 枚を足すとき、受け入れる枚数
+  function acceptCount(current, incoming, editionName) {
+    const max = edition(editionName).maxPhotos;
+    return Math.max(0, Math.min(incoming, max - current));
+  }
+  // 版で使えないレイアウトは 1ページ3枚にする
+  function resolveLayout(requested, editionName) {
+    const l = String(requested);
+    return edition(editionName).layouts.includes(l) ? l : "3";
+  }
+
+  // ---------- 並べ替え ----------
+  const collator = typeof Intl !== "undefined" ? new Intl.Collator("ja", { numeric: true, sensitivity: "base" }) : null;
+  const byName = (a, b) => (collator ? collator.compare(a.name, b.name) : a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+  // 写真の並べ替え用の日時：入力・CSV の撮影日 → EXIF → ファイルの更新日時
+  function photoSortKey(p) { return dateSortKey(p.date) || p.exifSortKey || mtimeKey(p.lastModified) || ""; }
+  function sortPhotos(photos, key) {
+    const a = photos.slice();
+    if (key === "date") a.sort((x, y) => { const kx = photoSortKey(x), ky = photoSortKey(y); return kx < ky ? -1 : kx > ky ? 1 : byName(x, y); });
+    else a.sort(byName);
+    return a;
+  }
+  // 手動の並べ替え（上下へ1つ移動）。端では動かさない
+  function move(photos, index, delta) {
+    const j = index + delta;
+    if (index < 0 || index >= photos.length || j < 0 || j >= photos.length) return photos.slice();
+    const a = photos.slice();
+    [a[index], a[j]] = [a[j], a[index]];
+    return a;
+  }
+
+  // ---------- CSV ----------
+  // 文字コードの判定：UTF-8 として正しければ UTF-8、そうでなければ Shift_JIS
+  function decodeBytes(bytes) {
+    try { return { text: new TextDecoder("utf-8", { fatal: true }).decode(bytes).replace(/^\ufeff/, ""), encoding: "utf-8" }; }
+    catch (e) { return { text: new TextDecoder("shift_jis").decode(bytes), encoding: "shift_jis" }; }
+  }
+  // RFC 4180 の CSV（引用符・改行を含む値）。lineNos は各行が始まる行番号
+  function parseCsv(text) {
+    const rows = [], lineNos = [];
+    let row = [], field = "", q = false, line = 1, start = 1, i = 0, quoteLine = 0;
+    const s = String(text).replace(/^\ufeff/, "");
+    const endRow = () => { row.push(field); field = ""; if (row.length > 1 || row[0] !== "") { rows.push(row); lineNos.push(start); } row = []; };
+    for (; i < s.length; i++) {
+      const c = s[i];
+      if (q) {
+        if (c === '"') { if (s[i + 1] === '"') { field += '"'; i++; } else q = false; }
+        else { if (c === "\n") line++; field += c; }
+        continue;
+      }
+      if (c === '"') { if (field !== "") return { error: `${line}行目：値の途中に引用符（"）があります` }; q = true; quoteLine = line; }
+      else if (c === ",") { row.push(field); field = ""; }
+      else if (c === "\r") { /* CRLF の CR は読み飛ばす */ }
+      else if (c === "\n") { endRow(); line++; start = line; }
+      else field += c;
+    }
+    if (q) return { error: `${quoteLine}行目から始まる引用符（"）が閉じられていません` };
+    if (field !== "" || row.length) endRow();
+    return { rows, lineNos };
+  }
+
+
+  // ---------- 作業内容の保存と読み込み（写真そのものは保存しない） ----------
+  function saveWork(photos, settings) {
+    return JSON.stringify({
+      app: "photo-ledger-maker", version: 1,
+      settings,
+      photos: photos.map((p) => ({ name: p.name, size: p.size, lastModified: p.lastModified, date: p.date || "", kind: p.kind || "", note: p.note || "" })),
+    }, null, 2);
+  }
+  // 読み込んだ作業内容を、いま読み込んでいる写真に当てはめる（ファイル名と大きさで照合し、保存したときの順に並べる）
+  function loadWork(photos, jsonText, editionName) {
+    let w;
+    try { w = JSON.parse(jsonText); } catch (e) { return { error: "作業内容のファイル（JSON）を読めません" }; }
+    if (!w || w.app !== "photo-ledger-maker" || !Array.isArray(w.photos)) return { error: "このツールで保存した作業内容のファイルではありません" };
+    const rest = photos.map((p) => ({ ...p })), ordered = [], missing = [];
+    for (const s of w.photos) {
+      if (!s || typeof s.name !== "string") continue;
+      const i = rest.findIndex((p) => p.name === s.name && (s.size === undefined || p.size === s.size));
+      if (i < 0) { missing.push(s.name); continue; }
+      const p = rest.splice(i, 1)[0];
+      for (const k of ["date", "kind", "note"]) if (typeof s[k] === "string") p[k] = s[k].slice(0, 2000);
+      if (p.date) p.dateSource = "saved";
+      ordered.push(p);
+    }
+    const st = w.settings && typeof w.settings === "object" ? w.settings : {};
+    const ed = edition(editionName);
+    const settings = {};
+    for (const k of ["title", "place", "period", "author"]) if (typeof st[k] === "string") settings[k] = st[k].slice(0, 200);
+    settings.layout = resolveLayout(st.layout, editionName);
+    settings.orientation = st.orientation === "landscape" ? "landscape" : "portrait";
+    settings.cover = ed.cover && st.cover === true;
+    settings.pageNumbers = ed.pageNumbers && st.pageNumbers === true;
+    return { photos: ordered.concat(rest), settings, missing, notInWork: rest.map((p) => p.name) };
+  }
+
+  // ---------- レイアウト（単位は mm） ----------
+  const PAPER = { portrait: { w: 210, h: 297 }, landscape: { w: 297, h: 210 } };
+  const MARGIN = 10, HEADER_H = 10, FOOTER_H = 8, GAP = 4;
+  // 1ページの枚数ごとの並べ方。caption：説明欄を写真の右（right）か下（below）に置く
+  const GRID = {
+    portrait: { 1: [1, 1, "below"], 2: [1, 2, "right"], 3: [1, 3, "right"], 4: [2, 2, "below"], 6: [2, 3, "below"] },
+    landscape: { 1: [1, 1, "right"], 2: [2, 1, "below"], 3: [3, 1, "below"], 4: [2, 2, "right"], 6: [3, 2, "below"] },
+  };
+  const r2 = (n) => Math.round(n * 100) / 100;
+  function computeLayout(layout, orientation) {
+    const ori = orientation === "landscape" ? "landscape" : "portrait";
+    const g = GRID[ori][layout];
+    if (!g) throw new Error(`未対応のレイアウトです：${layout}`);
+    const [cols, rows, caption] = g;
+    const paper = PAPER[ori];
+    const body = { x: MARGIN, y: MARGIN + HEADER_H, w: paper.w - MARGIN * 2, h: paper.h - MARGIN * 2 - HEADER_H - FOOTER_H };
+    const cw = (body.w - GAP * (cols - 1)) / cols, ch = (body.h - GAP * (rows - 1)) / rows;
+    const cells = [];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const x = body.x + c * (cw + GAP), y = body.y + r * (ch + GAP);
+      let photo, cap;
+      if (caption === "right") {
+        const pw = cw * 0.62;
+        photo = { x, y, w: pw, h: ch };
+        cap = { x: x + pw + GAP, y, w: cw - pw - GAP, h: ch };
+      } else {
+        // 1ページ1枚は写真の枠が大きいので、説明欄を高くする（長い説明が収まるように）
+        const capH = Math.min(cols * rows === 1 ? 64 : 34, Math.max(18, ch * 0.3));
+        photo = { x, y, w: cw, h: ch - capH - GAP };
+        cap = { x, y: y + ch - capH, w: cw, h: capH };
+      }
+      const rr = (o) => ({ x: r2(o.x), y: r2(o.y), w: r2(o.w), h: r2(o.h) });
+      cells.push({ x: r2(x), y: r2(y), w: r2(cw), h: r2(ch), photo: rr(photo), caption: rr(cap), captionSide: caption });
+    }
+    return { paper, body, cells, perPage: cols * rows, captionSide: caption };
+  }
+
+  // 画像（幅 iw・高さ ih）を枠（bw×bh）の中に縦横比を保って最大に収める。枠の中央に置く
+  function fitContain(iw, ih, bw, bh) {
+    if (!(iw > 0 && ih > 0)) return { w: bw, h: bh, x: 0, y: 0 };
+    const s = Math.min(bw / iw, bh / ih);
+    const w = r2(Math.min(bw, iw * s)), h = r2(Math.min(bh, ih * s));
+    return { w, h, x: r2((bw - w) / 2), y: r2((bh - h) / 2) };
+  }
+
+  function paginate(items, perPage) {
+    const pages = [];
+    for (let i = 0; i < items.length; i += perPage) pages.push(items.slice(i, i + perPage));
+    return pages;
+  }
+
+  // 縮小の大きさ（長辺 maxSide px まで。小さい画像は拡大しない）
+  function scaledSize(w, h, maxSide) {
+    const s = Math.min(1, maxSide / Math.max(w, h));
+    return { w: Math.max(1, Math.round(w * s)), h: Math.max(1, Math.round(h * s)) };
+  }
+
+  // ---------- 印刷用の HTML ----------
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const safeUrl = (u) => (/^(blob:|data:image\/(jpeg|png);base64,)/.test(String(u || "")) ? String(u) : "");
+  const box = (o) => `left:${o.x}mm;top:${o.y}mm;width:${o.w}mm;height:${o.h}mm`;
+
+  // photos：[{name, url, w, h, date, kind, note}]、settings：{layout, orientation, title, place, period, author, cover, pageNumbers}
+  // 版の制限（枚数・レイアウト・表紙・ページ番号・透かし）はここでも当てはめる（画面の操作だけに頼らない）
+  function renderPages(photos, settings, editionName) {
+    const ed = edition(editionName);
+    const st = settings || {};
+    const layout = resolveLayout(st.layout || "3", editionName);
+    const L = computeLayout(layout, st.orientation);
+    const list = photos.slice(0, Number.isFinite(ed.maxPhotos) ? ed.maxPhotos : photos.length);
+    const pages = paginate(list, L.perPage);
+    const total = pages.length;
+    const sheet = (inner, extraClass) => `<section class="sheet ${extraClass || ""}" style="width:${L.paper.w}mm;height:${L.paper.h}mm">${inner}` +
+      (ed.watermark ? `<div class="wm" aria-hidden="true">無料版</div><div class="wm-foot">無料版で作成</div>` : "") + `</section>`;
+    const out = [];
+    if (ed.cover && st.cover) {
+      const rows = [["件名", st.title], ["場所", st.place], ["期間", st.period], ["作成者", st.author], ["写真の枚数", `${list.length} 枚`]]
+        .map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("");
+      out.push(sheet(`<div class="cover"><h1>写真台帳</h1><table>${rows}</table></div>`, "cover-sheet"));
+    }
+    const title = esc(st.title || "");
+    pages.forEach((pg, pi) => {
+      let inner = `<div class="hd" style="left:${MARGIN}mm;top:${MARGIN}mm;width:${L.paper.w - MARGIN * 2}mm;height:${HEADER_H - 2}mm"><span>${title}</span><span>写真台帳</span></div>`;
+      pg.forEach((p, ci) => {
+        const c = L.cells[ci], no = pi * L.perPage + ci + 1;
+        const f = fitContain(p.w, p.h, c.photo.w, c.photo.h);
+        const url = safeUrl(p.url);
+        inner += `<div class="ph" style="${box(c.photo)}">` +
+          (url ? `<img src="${esc(url)}" alt="" style="left:${f.x}mm;top:${f.y}mm;width:${f.w}mm;height:${f.h}mm">` : "") + `</div>`;
+        // 説明欄は高さを固定した枠（table は中身に合わせて伸びるため使わない）。
+        // 中身が枠に収まらないときは、画面側（index.html の fitCaptions）が文字を小さくし、それでも収まらなければ知らせる
+        // 説明欄を写真の下に置く（高さが低い）レイアウトでは、No. と撮影日を1行にまとめる
+        const date = `<span class="k">撮影日</span><span class="v fit" data-f="撮影日">${esc(p.date)}</span>`;
+        inner += `<div class="cap cap-${c.captionSide}" data-no="${no}" style="${box(c.caption)}">` +
+          (c.captionSide === "below"
+            ? `<div class="r"><span class="k">No.</span><span class="v no">${no}</span>${date}</div>`
+            : `<div class="r"><span class="k">No.</span><span class="v">${no}</span></div><div class="r">${date}</div>`) +
+          `<div class="r"><span class="k">工種</span><span class="v fit" data-f="工種">${esc(p.kind)}</span></div>` +
+          `<div class="r note"><span class="k">説明</span><div class="v fit" data-f="説明">${esc(p.note)}</div></div></div>`;
+      });
+      if (ed.pageNumbers && st.pageNumbers) inner += `<div class="pno" style="top:${L.paper.h - MARGIN - FOOTER_H + 2}mm;width:${L.paper.w}mm">${pi + 1} / ${total}</div>`;
+      out.push(sheet(inner, `layout-${layout}`));
+    });
+    return out.join("\n");
+  }
+
+  return Object.freeze({
+    EDITIONS: deepFreeze(deepCopy(EDITIONS)), edition, sniff, unsupportedReason, scanPng, scanJpeg, hasJpegEnd, mtimeKey, normalizeDate,
+    acceptCount, resolveLayout, sortPhotos, photoSortKey, move, decodeBytes, parseCsv, saveWork, loadWork,
+    PAPER: deepFreeze(deepCopy(PAPER)), MARGIN, HEADER_H, FOOTER_H, GAP, GRID: deepFreeze(deepCopy(GRID)), computeLayout, fitContain, paginate, scaledSize, esc, renderPages,
+  });
+});
+
+</script>
+<script>
+(function () {
+  "use strict";
+  const EDITION = "free";
+  const C = PhotoCore;
+  const ED = C.edition(EDITION);
+  const MAX_SIDE = 1600;          // 表示・印刷用に縮小する長辺（px）。メモリと PDF の重さを抑える
+  const HEAD_BYTES = 262144;      // 構造と EXIF を調べるために読む先頭の大きさ
+  const $ = (id) => document.getElementById(id);
+  let photos = [];                // {id, name, size, lastModified, url, w, h, date, dateSource, exifSortKey, kind, note}
+  let seq = 0, busy = false, renderTimer = 0;
+
+  // ---- 版ごとの画面 ----
+  $("editionName").textContent = ED.label;
+  for (const l of ED.layouts) { const o = document.createElement("option"); o.value = l; o.textContent = `${l}枚`; $("s-layout").appendChild(o); }
+  $("s-layout").value = "3";
+  document.querySelectorAll(".pro-only").forEach((el) => {
+    const ok = (el.id === "csvCard" ? ED.csv : el.id === "sortDate" ? ED.exif : el.querySelector("#s-pageNumbers") ? ED.pageNumbers : ED.cover);
+    if (!ok) { el.hidden = true; el.querySelectorAll("input,button").forEach((x) => { x.disabled = true; }); if (el.tagName === "BUTTON") el.disabled = true; }
+  });
+  if (EDITION !== "free") { $("freeNote").hidden = true; $("proLink").hidden = true; }
+  $("limitNote").textContent = Number.isFinite(ED.maxPhotos) ? `無料版は1回 ${ED.maxPhotos} 枚までです。` : "枚数の上限はありません（300枚で動作を確かめています。多いほど読み込みに時間がかかります）。";
+
+  const settings = () => ({
+    title: $("s-title").value, place: $("s-place").value, period: $("s-period").value, author: $("s-author").value,
+    layout: C.resolveLayout($("s-layout").value, EDITION), orientation: $("s-orientation").value,
+    cover: ED.cover && $("s-cover").checked, pageNumbers: ED.pageNumbers && $("s-pageNumbers").checked,
+  });
+  const li = (ul, text) => { const x = document.createElement("li"); x.textContent = text; $(ul).appendChild(x); };
+  const clearList = (ul) => { $(ul).textContent = ""; };
+
+  // ---- 画像の読み込みと縮小 ----
+  function decodeImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => resolve({ img, url });
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("decode")); };
+      img.src = url;
+    });
+  }
+  // 縮小に使う canvas は1つだけを使い回す。1枚ごとに作ると、数百枚で GPU のメモリを使いすぎるおそれがあるため（予防）。
+  // willReadFrequently で CPU 側の canvas にする
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  async function toThumb(file) {
+    const { img, url } = await decodeImage(file);
+    try {
+      if (img.decode) await img.decode();
+      // ブラウザは EXIF の向き（Orientation）を反映した大きさで描く（image-orientation: from-image が既定）
+      const iw = img.naturalWidth, ih = img.naturalHeight;
+      if (!iw || !ih) throw new Error("size");
+      const s = C.scaledSize(iw, ih, MAX_SIDE);
+      canvas.width = s.w; canvas.height = s.h;
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, s.w, s.h);   // PNG の透明部分を白にする
+      ctx.drawImage(img, 0, 0, s.w, s.h);
+      // 縮小した画像は JPEG にし直す。EXIF（位置情報を含む）はここで落ちる
+      const blob = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.85));
+      if (!blob) throw new Error("encode");
+      // 一覧に出す小さな見本（一覧で大きな画像を数百枚デコードしないため）
+      const m = C.scaledSize(iw, ih, 160);
+      canvas.width = m.w; canvas.height = m.h;
+      ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, m.w, m.h);
+      ctx.drawImage(img, 0, 0, m.w, m.h);
+      const small = await new Promise((r) => canvas.toBlob(r, "image/jpeg", 0.8));
+      return { url: URL.createObjectURL(blob), thumbUrl: small ? URL.createObjectURL(small) : "", w: s.w, h: s.h };
+    } finally {
+      URL.revokeObjectURL(url);
+      img.removeAttribute("src");   // 元の大きな画像のデコード結果を早めに手放す
+      canvas.width = canvas.height = 1;
+    }
+  }
+  // 1枚の処理に時間がかかりすぎたら、その写真を飛ばして次へ進む（1枚のせいで全体が止まらないように）
+  const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("timeout")), ms))]);
+
+  async function readFile(file) {
+    const head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
+    const kind = C.sniff(head);
+    if (kind !== "jpeg" && kind !== "png") return { skip: C.unsupportedReason(kind) };
+    const complete = file.size <= HEAD_BYTES;
+    const sc = kind === "jpeg" ? C.scanJpeg(head, complete) : C.scanPng(head);
+    if (!sc.ok) return { skip: sc.error };
+    const warn = [];
+    if (kind === "jpeg") {
+      const tail = new Uint8Array(await file.slice(Math.max(0, file.size - 65536)).arrayBuffer());
+      if (!C.hasJpegEnd(tail)) warn.push("ファイルの終わりが見つかりません。途中で切れている可能性があります（画像の一部が灰色になることがあります）");
+    }
+    let exif = {};
+    if (ED.exif && kind === "jpeg" && C.readExif) exif = C.readExif(head);
+    let t;
+    try { t = await withTimeout(toThumb(file), 30000); }
+    catch (e) { return { skip: e.message === "timeout" ? "30秒以内に読み込めなかったため飛ばしました（大きすぎる画像の可能性）" : "画像を読み込めません（壊れている可能性）" }; }
+    return {
+      warn,
+      photo: {
+        id: ++seq, name: file.name, size: file.size, lastModified: file.lastModified,
+        url: t.url, thumbUrl: t.thumbUrl, w: t.w, h: t.h, date: exif.date || "", dateSource: exif.date ? "exif" : "", exifSortKey: exif.sortKey || "",
+        kind: "", note: "",
+      },
+    };
+  }
+
+  // 読み込み中に次のファイルが来たら、黙って捨てずに順番待ちにする（前の読み込みが終わってから処理する）
+  let addQueue = Promise.resolve();
+  // 続けて来たファイルは1回の読み込み（session）にまとめる。session の間は除外・注意の一覧を消さず、
+  // 進み具合と結果は合計で出す（順番待ちの分の処理を始めるときに、前の除外の知らせが消えていた。qa 2026-12-27）
+  let session = null;
+  function addFiles(files) {
+    const list = [...files];
+    if (!session) {
+      session = { pending: 0, total: 0, done: 0, added: 0, overflow: 0, t0: performance.now() };
+      clearList("skipped"); clearList("warnings");
+    }
+    session.pending++; session.total += list.length;
+    addQueue = addQueue.then(() => addFilesNow(list)).catch(() => {}).then(() => {
+      if (--session.pending === 0) finishSession();
+    });
+    return addQueue;
+  }
+  function finishSession() {
+    const s = session; session = null;
+    if (s.overflow) li("skipped", `無料版の上限（1回 ${ED.maxPhotos} 枚）を超えた ${s.overflow} 枚は読み込んでいません。有料版は枚数の上限がありません`);
+    const sec = ((performance.now() - s.t0) / 1000).toFixed(1);
+    $("progress").textContent = `${s.added} 枚を読み込みました（${sec} 秒）。いまの枚数：${photos.length} 枚`;
+    busy = false; $("clear").disabled = false;
+    refresh();
+  }
+  async function addFilesNow(list) {
+    const s = session;
+    busy = true;
+    $("clear").disabled = true;   // 読み込み中に「すべて外す」を押すと、途中の写真だけが残るため
+    for (let i = 0; i < list.length; i++) {
+      const f = list[i];
+      s.done++;
+      $("progress").textContent = `読み込み中… ${s.done} / ${s.total}`;
+      if (C.acceptCount(photos.length, 1, EDITION) < 1) { s.overflow++; continue; }
+      if (photos.some((p) => p.name === f.name && p.size === f.size)) { li("warnings", `${f.name}：同じ写真がすでにあるため読み込みませんでした`); continue; }
+      let r;
+      try { r = await readFile(f); } catch (e) { r = { skip: "ファイルを読めません" }; }
+      if (r.skip) { li("skipped", `${f.name}：${r.skip}`); continue; }
+      for (const w of r.warn) li("warnings", `${f.name}：${w}`);
+      photos.push(r.photo); s.added++;
+      // 何枚かごとに画面へ制御を返し、ブラウザが固まらないようにする
+      if (i % 4 === 3) await new Promise((res) => setTimeout(res, 0));
+    }
+  }
+
+  // フォルダのドロップ：中のファイルをたどって集める（サブフォルダも含む）
+  async function collectEntries(items) {
+    const out = [];
+    const walk = async (entry) => {
+      if (!entry) return;
+      if (entry.isFile) { out.push(await new Promise((res, rej) => entry.file(res, rej))); return; }
+      if (entry.isDirectory) {
+        const reader = entry.createReader();
+        for (;;) {
+          const batch = await new Promise((res, rej) => reader.readEntries(res, rej));
+          if (!batch.length) break;
+          for (const e of batch) await walk(e);
+        }
+      }
+    };
+    const entries = [...items].map((it) => (it.webkitGetAsEntry ? it.webkitGetAsEntry() : null));
+    for (const e of entries) await walk(e);
+    return out;
+  }
+  const byNameOrder = (files) => files.sort((a, b) => a.name.localeCompare(b.name, "ja", { numeric: true }));
+
+  $("drop").addEventListener("dragover", (e) => { e.preventDefault(); $("drop").classList.add("over"); });
+  $("drop").addEventListener("dragleave", () => $("drop").classList.remove("over"));
+  $("drop").addEventListener("drop", async (e) => {
+    e.preventDefault(); $("drop").classList.remove("over");
+    // dataTransfer はイベントの処理を抜けると読めなくなるため、ファイルの一覧と項目は先に取っておく
+    const plain = [...e.dataTransfer.files];
+    const items = e.dataTransfer.items;
+    let files = [];
+    if (items && items.length && items[0].webkitGetAsEntry) { try { files = await collectEntries(items); } catch (err) { files = []; } }
+    if (!files.length) files = plain;
+    addFiles(byNameOrder(files));
+  });
+  $("files").addEventListener("change", (e) => { addFiles(byNameOrder([...e.target.files])); e.target.value = ""; });
+  $("folder").addEventListener("change", (e) => { addFiles(byNameOrder([...e.target.files])); e.target.value = ""; });
+  $("clear").addEventListener("click", () => {
+    for (const p of photos) { URL.revokeObjectURL(p.url); if (p.thumbUrl) URL.revokeObjectURL(p.thumbUrl); }
+    photos = []; clearList("skipped"); clearList("warnings"); clearList("csvNotes"); $("csvSummary").textContent = ""; $("progress").textContent = "";
+    refresh();
+  });
+
+  // ---- 説明の CSV（有料版） ----
+  if (ED.csv && C.applyCsv) $("csv").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    clearList("csvNotes");
+    const d = C.decodeBytes(new Uint8Array(await f.arrayBuffer()));
+    const r = C.applyCsv(photos, d.text);
+    if (r.error) { $("csvSummary").textContent = `CSV を読み込めませんでした：${r.error}`; return; }
+    photos = r.photos;
+    $("csvSummary").textContent = `${f.name}（${d.encoding === "utf-8" ? "UTF-8" : "Shift_JIS"}）：${r.matched} 枚の写真に説明を入れました。`;
+    for (const x of r.csvOnly) li("csvNotes", `写真が見つからない CSV の行：${x}`);
+    for (const x of r.photoOnly) li("csvNotes", `CSV に行がない写真：${x}`);
+    for (const x of r.duplicates) li("csvNotes", `重複：${x}`);
+    for (const x of r.dateErrors) li("csvNotes", `撮影日：${x}`);
+    refresh();
+  });
+
+  // ---- 一覧 ----
+  function renderList() {
+    const tb = $("list").tBodies[0];
+    tb.textContent = "";
+    photos.forEach((p, i) => {
+      const tr = document.createElement("tr");
+      tr.dataset.id = p.id;
+      const td = (child) => { const c = document.createElement("td"); if (child) c.appendChild(child); tr.appendChild(c); return c; };
+      td().textContent = String(i + 1);
+      const img = document.createElement("img"); img.src = p.thumbUrl || p.url; img.alt = ""; td(img);
+      const nm = td(); nm.className = "nm"; nm.textContent = p.name;
+      if (!p.date && ED.exif) { const s = document.createElement("div"); s.className = "hint"; s.textContent = "撮影日なし（並べ替えはファイルの更新日時）"; nm.appendChild(s); }
+      const mk = (tag, key, ph) => {
+        const x = document.createElement(tag); if (tag === "input") x.type = "text";
+        x.value = p[key] || ""; x.placeholder = ph || ""; x.maxLength = 2000;
+        x.addEventListener("input", () => { p[key] = x.value; if (key === "date") p.dateSource = "manual"; schedule(); });
+        if (key === "date") x.addEventListener("change", () => { const d = C.normalizeDate(x.value); if (!d.error) { p.date = d.value; x.value = d.value; schedule(); } else x.title = d.error; });
+        return x;
+      };
+      td(mk("input", "date", "2027-01-10")); td(mk("input", "kind")); td(mk("textarea", "note"));
+      const ops = td(); ops.className = "ops";
+      for (const [label, fn] of [["↑", () => { photos = C.move(photos, i, -1); }], ["↓", () => { photos = C.move(photos, i, 1); }], ["外す", () => { URL.revokeObjectURL(p.url); if (p.thumbUrl) URL.revokeObjectURL(p.thumbUrl); photos.splice(i, 1); }]]) {
+        const b = document.createElement("button"); b.type = "button"; b.className = "sub"; b.textContent = label;
+        b.addEventListener("click", () => { fn(); refresh(); }); ops.appendChild(b);
+      }
+      tb.appendChild(tr);
+    });
+  }
+  $("sortName").addEventListener("click", () => { photos = C.sortPhotos(photos, "name"); refresh(); });
+  if (ED.exif) $("sortDate").addEventListener("click", () => { photos = C.sortPhotos(photos, "date"); refresh(); });
+
+  // ---- 台帳のプレビュー（印刷される内容そのもの） ----
+  function renderPreview() {
+    const s = settings();
+    $("pageStyle").textContent = `@page { size: A4 ${s.orientation}; margin: 0; }`;
+    $("preview").innerHTML = photos.length ? C.renderPages(photos, s, EDITION) : "";
+    const over = fitCaptions();
+    const n = $("preview").querySelectorAll(".sheet").length;
+    $("summary").textContent = photos.length ? `写真 ${photos.length} 枚・${n} ページ（A4 ${s.orientation === "landscape" ? "横" : "縦"}・1ページ ${s.layout} 枚）${over ? `。欄に収まらない文字が ${over} か所あります（下の一覧）` : ""}` : "写真を読み込むと、ここに台帳のページ数が出ます。";
+    $("print").disabled = !photos.length;
+    $("saveWork").disabled = !photos.length;
+  }
+  // 説明欄に収まらない文字を、6pt まで小さくして収める。それでも収まらない欄は赤枠で示し、一覧で知らせる
+  // （欄の外の文字は印刷されないため、黙って消えないようにする。qa 2026-12-27 の指摘）
+  const MIN_PT = 6;
+  function fitCaptions() {
+    clearList("fitNotes");
+    const over = [];
+    for (const el of $("preview").querySelectorAll(".cap .fit")) {
+      if (el.scrollHeight <= el.clientHeight + 1) continue;
+      let pt = parseFloat(getComputedStyle(el).fontSize) * 0.75;   // px → pt
+      while (pt > MIN_PT && el.scrollHeight > el.clientHeight + 1) { pt = Math.max(MIN_PT, pt - 0.5); el.style.fontSize = pt + "pt"; }
+      if (el.scrollHeight > el.clientHeight + 1) { el.classList.add("over"); over.push(`No.${el.closest(".cap").dataset.no} の${el.dataset.f}`); }
+    }
+    for (const o of over) li("fitNotes", `${o}が欄に収まりません（文字を ${MIN_PT}pt まで小さくしても入りきらない部分は印刷されません）。文を短くするか、1ページの枚数を減らしてください`);
+    return over.length;
+  }
+  function refresh() { renderList(); renderPreview(); }
+  function schedule() { clearTimeout(renderTimer); renderTimer = setTimeout(renderPreview, 300); }
+  for (const id of ["s-title", "s-place", "s-period", "s-author"]) $(id).addEventListener("input", schedule);
+  for (const id of ["s-layout", "s-orientation", "s-cover", "s-pageNumbers"]) $(id).addEventListener("change", renderPreview);
+  $("print").addEventListener("click", () => { clearTimeout(renderTimer); renderPreview(); window.print(); });
+
+  // ---- 作業内容の保存と読み込み ----
+  $("saveWork").addEventListener("click", () => {
+    const blob = new Blob([C.saveWork(photos, settings())], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = "photo-ledger-work.json";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $("loadWork").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    clearList("workNotes");
+    const r = C.loadWork(photos, await f.text(), EDITION);
+    if (r.error) { li("workNotes", r.error); return; }
+    photos = r.photos;
+    for (const k of ["title", "place", "period", "author"]) if (r.settings[k] !== undefined) $("s-" + k).value = r.settings[k];
+    $("s-layout").value = r.settings.layout; $("s-orientation").value = r.settings.orientation;
+    if (ED.cover) $("s-cover").checked = r.settings.cover;
+    if (ED.pageNumbers) $("s-pageNumbers").checked = r.settings.pageNumbers;
+    for (const n of r.missing) li("workNotes", `作業内容にあるが、読み込まれていない写真：${n}`);
+    for (const n of r.notInWork) li("workNotes", `作業内容にない写真（最後に並べました）：${n}`);
+    li("workNotes", "作業内容を読み込みました");
+    refresh();
+  });
+
+  refresh();
+})();
+</script>
+</body>
+</html>
