@@ -101,7 +101,7 @@ check("縦方向に収まる", items.every((it) => it.y >= 0 && it.y + it.size <
 const BASE = "https://aiventure-lab.github.io/tools/";
 const root = path.join(__dirname, "..");
 const sitemap = fs.readFileSync(path.join(root, "sitemap.xml"), "utf8");
-const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "csv-invoice/", "invoice-tax-check/", "excel-csv-merge/", "static-qr-labels/"];
+const pages = ["", "note-fee/", "fee-compare/", "x-count/", "md-to-note/", "note-header/", "csv-invoice/", "invoice-tax-check/", "excel-csv-merge/", "static-qr-labels/", "table-diff/"];
 check("サイトマップのページ数", (sitemap.match(/<loc>/g) || []).length, pages.length);
 for (const pg of pages) {
   const h = fs.readFileSync(path.join(root, pg, "index.html"), "utf8");
@@ -712,6 +712,90 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("QR：一覧ページからリンクがある", fs.readFileSync(path.join(root, "index.html"), "utf8").includes('<a href="static-qr-labels/">'), true);
   check("QR：サイトマップの日付は追加した日", sitemap.includes(`<loc>${BASE}static-qr-labels/</loc><lastmod>2026-12-27</lastmod>`), true);
   check("QR：og:locale は英語（ほかのページは日本語のまま）", qp.includes('<meta property="og:locale" content="en_US">') && fs.readFileSync(path.join(root, "excel-csv-merge/index.html"), "utf8").includes('<meta property="og:locale" content="ja_JP">'), true);
+}
+
+// 15. 新旧の表の差分チェッカー（table-diff/、無料版）：scripts/table_diff_web.py が products/tools-t5-3-diff/dist/free から作る
+//     計測なし・CSP で通信を禁止・ツールのスクリプトは元のまま・購入は文字のリンク（Polar、UTM つき）・販売文は free-page-ja.md の文のまま
+{
+  const TD = path.join(root, "table-diff");
+  const td = fs.readFileSync(path.join(TD, "index.html"), "utf8");
+  const UTM = "?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=t5-3";
+  const LINK_TEXT = "販売ページ（Polar・決済画面は英語）";
+  const csp = (td.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/) || [])[1] || "";
+  check("差分：CSP があり、既定は none・connect-src 'none'", /(^|; )default-src 'none'(;|$)/.test(csp) && /(^|; )connect-src 'none'(;|$)/.test(csp), true);
+  check("差分：CSP は1つだけで、head の中にある", td.split('http-equiv="Content-Security-Policy"').length - 1 === 1 && td.indexOf("Content-Security-Policy") < td.indexOf("</head>"), true);
+  check("差分：外部の script・stylesheet・iframe・画像を読み込まない", /<script[^>]+src=|<link[^>]+stylesheet|<iframe|<img[^>]+src="https?:|url\(\s*["']?https?:/.test(td), false);
+  check("差分：無料版である", td.includes("var EDITION = /*__EDITION__*/'free'"), true);
+  const own = td.replace(/\/\*__SHEETJS_BEGIN__\*\/[\s\S]*?\/\*__SHEETJS_END__\*\//, "");
+  check("差分：SheetJS の範囲を1つだけ含む", td.split("/*__SHEETJS_BEGIN__*/").length - 1 === 1 && own.length < td.length, true);
+  check("差分：自前のコードに送信・計測の処理がない", /sendBeacon|\bfetch\(|XMLHttpRequest|WebSocket|EventSource|new Image\(|aivl-count|workers\.dev/.test(own), false);
+  check("差分：Cookie・保存領域を使わない", /document\.cookie|localStorage|sessionStorage|indexedDB/.test(td), false);
+  check("差分：計測なしの1行と UTM の説明がある", td.includes("このページには計測を入れていません（外部への通信なし）。有料版の購入ページへのリンクには、このページから来たことを示す固定の文字（utm_source など）を付けています。個人を識別する情報は含みません。"), true);
+  check("差分：Web ページで「インターネットに接続せず」と書かない（有料版の zip の説明を除く）", td.replace("（インターネットに接続しない）", "").includes("インターネットに接続"), false);
+  check("差分：窓の杜の掲載実績（A1 のもの）を載せない", /窓の杜|forest\.watch/.test(td), false);
+  check("差分：画面の表の「README に記載」を Web 向けに直した", td.includes("README に記載") === false && td.includes("<td>上限なし（当社で確かめた量は1万行×20列）</td>"), true);
+  // 購入リンク：2か所（画面の機能差の欄・説明の機能差の表の下）で同じ URL、どれも UTM つき。URL が未定の間は __POLAR_URL__ のまま（保留）
+  const hrefs = [...td.matchAll(/<a href="([^"]*)" rel="noopener">([^<]*)<\/a>/g)].filter((m) => m[2] === LINK_TEXT).map((m) => m[1]);
+  const pending = td.includes("__POLAR_URL__");
+  check("差分：購入リンクは2か所で、同じ URL・UTM つき・文字は「" + LINK_TEXT + "」", hrefs.length === 2 && hrefs[0] === hrefs[1] && hrefs[0].endsWith(UTM), true);
+  check("差分：購入リンクの先は Polar の購入用リンクか、未定の間の __POLAR_URL__", /^(https:\/\/buy\.polar\.sh\/[A-Za-z0-9_\-]+|__POLAR_URL__)\?/.test(hrefs[0] || ""), true);
+  check("差分：__POLAR_URL__ は購入リンクの2か所のほかにない", td.split("__POLAR_URL__").length - 1, pending ? 2 : 0);
+  if (pending) console.log("保留 差分：購入 URL が未定のため __POLAR_URL__ のまま。公開の前に python scripts/table_diff_web.py --pro-url <URL> で作り直す");
+  const ext = [...td.replace(/<script>[\s\S]*?<\/script>/g, "").matchAll(/(?:href|src|content)="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(BASE) && u !== hrefs[0]);
+  check("差分：自サイトと購入ページ以外の外部 URL がない", ext.join(" "), "");
+  const foot = (td.match(/<footer[\s\S]*?<\/footer>/) || [""])[0];
+  check("差分：footer から LICENSE-SheetJS.txt へリンクし、SheetJS の帰属表示がある", foot.includes('<a href="LICENSE-SheetJS.txt">LICENSE-SheetJS.txt</a>') && foot.includes("SheetJS Community Edition 0.20.3（Apache License 2.0、Copyright (C) 2012-present SheetJS LLC）を無改変で使用"), true);
+  check("差分：ツール集のトップへのリンク", foot.includes('<a href="../">AI Venture Lab の無料ツール</a>'), true);
+  check("差分：フォルダには index.html と LICENSE-SheetJS.txt だけ（.md・未確認の zip を置かない）", fs.readdirSync(TD).sort().join(","), "LICENSE-SheetJS.txt,index.html");
+  const lic = fs.readFileSync(path.join(TD, "LICENSE-SheetJS.txt"), "utf8");
+  check("差分：LICENSE-SheetJS.txt は Apache License 2.0 の全文", /Apache License\s+Version 2\.0/.test(lic) && lic.length > 9000, true);
+  check("差分：viewport の指定", td.includes('<meta name="viewport" content="width=device-width, initial-scale=1">'), true);
+  const SRC = path.join(root, "..", "tools-t5-3-diff", "dist", "free");
+  if (fs.existsSync(path.join(SRC, "table-diff.html"))) {
+    const src = fs.readFileSync(path.join(SRC, "table-diff.html"), "utf8");
+    const scripts = (h) => [...h.matchAll(/<script>[\s\S]*?<\/script>/g)].map((m) => m[0]);
+    const a = scripts(td), b = scripts(src);
+    check("差分：script は元の無料版と同じ（数と中身）", a.length === b.length && a.length > 0 && a.every((x, i) => x === b[i]), true);
+    check("差分：CSP は元の無料版と同じ", src.includes(`content="${csp}"`), true);
+    check("差分：LICENSE-SheetJS.txt は元と同じ", lic === fs.readFileSync(path.join(SRC, "LICENSE-SheetJS.txt"), "utf8"), true);
+    // 画面の要素（id）は元と同じものがすべて残っている
+    const ids = (h) => [...h.replace(/<script>[\s\S]*?<\/script>/g, "").matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    check("差分：画面の要素（id）は元と同じ", JSON.stringify(ids(td)), JSON.stringify(ids(src)));
+    // 足した部分（検索向けの head・説明の section・footer の追記・追加の CSS）を除き、決めた4か所の置き換えを元に当てると、元と同じになる
+    const stripped = td
+      .replace(/<!-- seo:start -->[\s\S]*?<!-- seo:end -->\n/, "")
+      .replace(/ {2}<section class="doc">[\s\S]*?<\/section>\n/g, "")
+      .replace(/ {2}\/\* 公開ページで足した説明と footer[\s\S]*?(?=<\/style>)/, "")
+      .replace(/<br>\n<a href="\.\.\/">AI Venture Lab の無料ツール<\/a> ／ [^\n]*<\/footer>/, "</footer>");
+    const expected = src
+      .replace("このツールはインターネットに接続せず、読み込んだファイルをどこにも送信・保存しません（処理はこのブラウザの中だけで行います）。", "読み込んだファイルは外部に送信・保存しません（処理はこのブラウザの中だけで行います）。")
+      .replace(/<a href="[^"]*" rel="noopener">販売ページ<\/a>/, `<a href="${hrefs[0]}" rel="noopener">${LINK_TEXT}</a>`)
+      .replace("<td>上限なし（動作を確かめた量は README に記載）</td>", "<td>上限なし（当社で確かめた量は1万行×20列）</td>")
+      .replace("ライセンス全文は同梱の LICENSE-SheetJS.txt。", '<a href="LICENSE-SheetJS.txt">LICENSE-SheetJS.txt</a>'.replace(/^/, "ライセンス全文は ") + "。");
+    const norm = (h) => h.replace(/\n\s*\n/g, "\n");
+    check("差分：足した部分を除くと、元の無料版に決めた4か所の置き換えを当てたものと同じ", norm(stripped) === norm(expected), true);
+  }
+  const COPY = path.join(root, "..", "tools-t5-3-diff", "copy", "free-page-ja.md");
+  if (fs.existsSync(COPY)) {
+    const text = td.replace(/<script>[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+    const lines = fs.readFileSync(COPY, "utf8").replace(/\r\n/g, "\n").replace(/<!--[\s\S]*?-->/, "").split("\n")
+      .map((l) => l.trim()).filter((l) => l && !/^\|[-| ]+\|$/.test(l));
+    const missing = [];
+    for (const l of lines) {
+      if (l.startsWith("|")) {
+        const cells = l.split("|").slice(1, -1).map((c) => c.trim());
+        const tag = cells[0] === "" ? "th" : "td";
+        const row = "<tr>" + cells.map((c) => `<${tag}>${c}</${tag}>`).join("") + "</tr>";
+        if (!td.includes(row)) missing.push(cells.join("|"));
+      } else {
+        const body = l.replace(/^(#{1,2} |- |\d+\. )/, "").replace(/\*\*/g, "").replace("[販売ページ（Polar）]({PRO_URL})", LINK_TEXT);
+        if (!text.includes(body)) missing.push(body.slice(0, 30));
+      }
+    }
+    check("差分：free-page-ja.md の文と表がすべてそのまま入っている", missing.join(" / "), "");
+  }
+  check("差分：一覧ページからリンクがある", fs.readFileSync(path.join(root, "index.html"), "utf8").includes('<a href="table-diff/">'), true);
+  check("差分：サイトマップの日付は追加した日", sitemap.includes(`<loc>${BASE}table-diff/</loc><lastmod>2026-12-27</lastmod>`), true);
 }
 
 Promise.all(pending).catch((e) => { fail++; console.log("NG   非同期の確認で例外: " + e.message); }).then(() => {

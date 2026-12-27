@@ -19,6 +19,7 @@ PAGES = {
     "invoice-tax-check": (SKY, ["インボイスの", "端数処理を検算"], "消費税額は請求書ごと・税率ごとに1回"),
     "excel-csv-merge": (SKY, ["Excel・CSV を", "まとめて1つの表に"], "列名でそろえて縦につなぐ・無料版は3ファイルまで"),
     "static-qr-labels": (VIOLET, ["Static QR Batch", "& Labels"], "CSV から静的な QR コードを一括作成（無料版は20件まで）"),
+    "table-diff": (AMBER, ["新旧の表の", "差分チェッカー"], "キー列で照合して、追加・削除・変更の行を一覧に"),
     "note-header": (PINK, ["note 見出し画像", "メーカー"], "1280×670 の画像をブラウザで作って保存"),
 }
 

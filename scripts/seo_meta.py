@@ -44,6 +44,10 @@ PAGES = {
     "static-qr-labels/": dict(og="static-qr-labels", title="Static QR Batch & Labels (free version)", lastmod="2026-12-27", locale="en_US",
              desc="Make up to 20 static QR codes at a time from a CSV file or pasted lines, right in your browser. No account is needed, and your data is not uploaded.",
              related=[]),
+    # このページは scripts/table_diff_web.py が products/tools-t5-3-diff/dist/free の無料版から作る。説明文は free-page-ja.md の検索向けの案に、無料版の上限を1文足したもの
+    "table-diff/": dict(og="table-diff", title="新旧の表の差分チェッカー（キー列で照合・無料版）", lastmod="2026-12-27",
+             desc="先月版と今月版の CSV・Excel（.xlsx）を社員番号や商品コードで突き合わせ、追加・削除・変更された行を一覧にします。登録不要、ファイルは外部に送信しません。無料版は各ファイルの先頭200行まで。",
+             related=[]),
 }
 NAMES = {
     "note-fee/": "note 有料記事の手取り計算機", "fee-compare/": "販路別の手取り比較",
@@ -52,6 +56,7 @@ NAMES = {
     "csv-invoice/": "CSV 一括請求書メーカー（無料版）",
     "excel-csv-merge/": "Excel・CSV まとめて集計（無料版）",
     "static-qr-labels/": "Static QR Batch & Labels（無料版）",
+    "table-diff/": "新旧の表の差分チェッカー（無料版）",
 }
 
 # 検索エンジンの所有権の確認用 meta タグ（承認012②）。トップページだけに出す。
