@@ -972,6 +972,16 @@ check("csv-invoice：サンプル CSV がある", ["sample-utf8.csv", "sample-sj
   check("PDF分割：サイトマップの日付は追加した日", sitemap.includes(`<loc>${BASE}pdf-split-by-list/</loc><lastmod>2026-12-27</lastmod>`), true);
 }
 
+// 18. 一覧ページの有料の節（T6 の5商品）
+{
+  const top = fs.readFileSync(path.join(root, "index.html"), "utf8");
+  const heads = [...top.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
+  check("一覧：有料の節は1つで、ツールの一覧の最後にある", heads.findIndex((h) => h.includes("（有料）")) === heads.length - 2 && heads.filter((h) => h.includes("有料")).length === 1, true);
+  // 当社は免税事業者のため、価格に「税込」を付けない（承認011・016）
+  check("一覧：価格に（税込）を付けない", top.includes("税込"), false);
+  check("一覧：購入リンクは5本で、UTM が t6-1〜t6-5", [...top.matchAll(/https:\/\/buy\.polar\.sh\/polar_cl_\w+\?utm_source=aivl-tools&amp;utm_medium=free-page&amp;utm_campaign=(t6-\d)"/g)].map((m) => m[1]).join(","), "t6-1,t6-2,t6-3,t6-4,t6-5");
+}
+
 Promise.all(pending).catch((e) => { fail++; console.log("NG   非同期の確認で例外: " + e.message); }).then(() => {
   console.log(fail ? `\n失敗 ${fail} 件` : "\nすべて成功");
   process.exit(fail ? 1 : 0);
